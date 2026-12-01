@@ -1,0 +1,51 @@
+{
+ "version": 1,
+ "title": "Murmuration",
+ "cols": 120,
+ "rows": 44,
+ "fps": 24,
+ "frames": 512,
+ "background": "#141432",
+ "sources": [
+  "source/murmuration.py",
+  "source/score.py"
+ ],
+ "markers": [
+  {
+   "frame": 0,
+   "file": "source/murmuration.py",
+   "line": 188
+  },
+  {
+   "frame": 40,
+   "file": "source/murmuration.py",
+   "line": 132
+  },
+  {
+   "frame": 128,
+   "file": "source/murmuration.py",
+   "line": 200
+  },
+  {
+   "frame": 256,
+   "file": "source/murmuration.py",
+   "line": 206
+  },
+  {
+   "frame": 320,
+   "file": "source/score.py",
+   "line": 84
+  },
+  {
+   "frame": 400,
+   "file": "source/score.py",
+   "line": 92
+  },
+  {
+   "frame": 464,
+   "file": "source/score.py",
+   "line": 108
+  }
+ ],
+ "audio": "audio.pcm"
+}
