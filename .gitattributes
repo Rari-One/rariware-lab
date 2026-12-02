@@ -28,3 +28,5 @@ christmas-snowglobe/*.py -text diff
 christmas-snowglobe/*.rwl binary
 holiday-carousel/*.py -text diff
 holiday-carousel/*.rwl binary
+murmuration/*.py -text diff
+murmuration/*.rwl binary
