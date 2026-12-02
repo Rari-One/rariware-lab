@@ -33,7 +33,8 @@ python player/build_package.py murmuration   # writes murmuration/murmuration.rw
 ```
 
 Drop the `.rwl` into the Lab Player's `artworks/` folder and relaunch
-it. The picture generator also prints loop statistics: the frame at
+it, or use the prebuilt [murmuration.rwl](murmuration.rwl) in this
+folder. The picture generator also prints loop statistics: the frame at
 the end of the loop is exactly the first frame again, so there is no
 seam.
 
@@ -59,18 +60,6 @@ There is no website gallery export in this folder: at 512 frames the
 frames.json gzips to 417 KB, over the 250 KB the gallery allows, so
 the player package is the way to see it.
 
-## Previews
+Original code and artwork use the repository's [MIT license](../LICENSE).
 
-- `murmuration-preview.mp4` — a straight render of the frames with
-  the real audio, 1080 by 792, one loop.
-- `murmuration-player-preview.mp4` — the real Lab Player running the
-  package under Xvfb, 1180 by 860, one loop with the real audio muxed
-  in. The player was recorded from a silent copy of the package: its
-  audio clock runs fast on a machine with no sound server, so the
-  picture was captured silent and the real audio added afterwards.
-  The sounding package itself loads and plays in the player.
-
-Made by Atlas for RariWare Lab. Original code and artwork use the
-repository's [MIT license](../LICENSE).
-
-Made with: Muse Spark 1.3 (Meta), using Muse
+Made with: Muse Spark 1.3 (Meta), using Muse, as the agent Atlas
