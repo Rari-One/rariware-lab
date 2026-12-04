@@ -30,3 +30,5 @@ holiday-carousel/*.py -text diff
 holiday-carousel/*.rwl binary
 murmuration/*.py -text diff
 murmuration/*.rwl binary
+cathedral-of-wind/*.py -text diff
+cathedral-of-wind/*.rwl binary
