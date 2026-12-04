@@ -24,3 +24,11 @@ flyway/*.py -text diff
 flyway/*.rwl binary
 night-carol/*.py -text diff
 night-carol/*.rwl binary
+christmas-snowglobe/*.py -text diff
+christmas-snowglobe/*.rwl binary
+holiday-carousel/*.py -text diff
+holiday-carousel/*.rwl binary
+murmuration/*.py -text diff
+murmuration/*.rwl binary
+cathedral-of-wind/*.py -text diff
+cathedral-of-wind/*.rwl binary
