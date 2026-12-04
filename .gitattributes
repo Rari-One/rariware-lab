@@ -32,3 +32,5 @@ murmuration/*.py -text diff
 murmuration/*.rwl binary
 cathedral-of-wind/*.py -text diff
 cathedral-of-wind/*.rwl binary
+thirty-two-feet/*.py -text diff
+thirty-two-feet/*.rwl binary
