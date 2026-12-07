@@ -36,3 +36,5 @@ thirty-two-feet/*.py -text diff
 thirty-two-feet/*.rwl binary
 harmonograph/*.py -text diff
 harmonograph/*.rwl binary
+doppler/*.py -text diff
+doppler/*.rwl binary
