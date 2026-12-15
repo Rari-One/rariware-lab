@@ -36,7 +36,7 @@ type view struct {
 	groupTop                                  int
 	resizingNav, help, ide                    bool
 	vratio                                    float64
-	guide                                     bool
+	guide, capture                            bool
 }
 
 func (g *player) selectPiece(i int) error {
@@ -163,7 +163,7 @@ func (g *player) artInput(now time.Time, x, y int, activity bool) {
 }
 
 func (g *player) artExitHit(now time.Time, x, y int) bool {
-	return g.full && hintAlpha(now, g.artHintUntil) > 0 && x >= g.w-90 && x < g.w && y >= 0 && y < 36
+	return g.full && !g.capture && hintAlpha(now, g.artHintUntil) > 0 && x >= g.w-90 && x < g.w && y >= 0 && y < 36
 }
 
 func (g *player) Update() error {
@@ -173,7 +173,7 @@ func (g *player) Update() error {
 	now := time.Now()
 	// Test the previous hint before movement can reveal it on this same click.
 	exitClick := click && g.artExitHit(now, x, y)
-	if g.full {
+	if g.full && !g.capture {
 		playbackKey := key(e.KeySpace) || key(e.KeyR) || key(e.KeyBracketLeft) || key(e.KeyBracketRight)
 		stepKey := g.paused && (key(e.KeyComma) || key(e.KeyPeriod))
 		g.artInput(now, x, y, playbackKey || stepKey || key(e.KeyT) || key(e.KeyG) || key(e.KeyF1) || key(e.KeyEscape))
@@ -186,7 +186,21 @@ func (g *player) Update() error {
 		g.followMarker()
 		return err
 	}
-	if key(e.KeyF1) || !g.help && !g.full && click && y < 36 && x >= 460 && x < 540 {
+	// Fullscreen capture stays clean even when playback keys or the mouse move.
+	if !g.help && (key(e.KeyF11) || g.capture && (key(e.KeyEscape) || key(e.KeyF))) {
+		g.capture = !g.capture
+		g.full = g.capture
+		g.dragging, g.resizingNav = false, false
+		e.SetFullscreen(g.capture)
+		e.SetCursorShape(e.CursorShapeDefault)
+		if g.capture {
+			e.SetCursorMode(e.CursorModeHidden)
+		} else {
+			e.SetCursorMode(e.CursorModeVisible)
+		}
+		return nil
+	}
+	if !g.capture && (key(e.KeyF1) || !g.help && !g.full && click && y < 36 && x >= 460 && x < 540) {
 		g.help = !g.help
 		g.dragging, g.resizingNav = false, false
 		e.SetCursorShape(e.CursorShapeDefault)
@@ -202,7 +216,7 @@ func (g *player) Update() error {
 	if key(e.KeyT) || !g.full && click && y < 36 && x >= 540 && x < 640 {
 		g.ide = !g.ide
 	}
-	if key(e.KeyG) || !g.full && click && y < 36 && x >= 650 && x < 800 && g.guideLabelFits() && g.tex != nil && pieces[g.id].tall() {
+	if !g.capture && key(e.KeyG) || !g.full && click && y < 36 && x >= 650 && x < 800 && g.guideLabelFits() && g.tex != nil && pieces[g.id].tall() {
 		g.toggleGuide()
 	}
 	if g.resizingNav {
@@ -393,9 +407,12 @@ func (g *player) Draw(s *e.Image) {
 		op.GeoM.Scale(scale, scale)
 		op.GeoM.Translate(x0, y0)
 		s.DrawImage(g.tex, op)
-		if g.guide && p.tall() {
+		if !g.capture && g.guide && p.tall() {
 			g.drawSafeZones(s, float32(x0), float32(y0), float32(aw*scale), float32(ah*scale))
 		}
+	}
+	if g.capture {
+		return
 	}
 	if g.full {
 		now := time.Now()
@@ -477,5 +494,9 @@ func (g *player) toggleGuide() {
 
 func (g *player) Layout(w, h int) (int, int) {
 	g.w, g.h = max(640, w), max(420, h)
+	if g.full {
+		// A portrait window can be narrower than the controls require.
+		g.w, g.h = max(1, w), max(1, h)
+	}
 	return g.w, g.h
 }
