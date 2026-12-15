@@ -1,0 +1,225 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"image/png"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	e "github.com/hajimehoshi/ebiten/v2"
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/opentype"
+)
+
+// Every package already in the repository is landscape, and must keep the
+// original stacked layout with exactly the old positions.
+func TestExistingWorksKeepTheirLayout(t *testing.T) {
+	withLibrary(t)
+	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && strings.EqualFold(filepath.Ext(path), ".rwl") {
+			p, err := readPackage(path)
+			if err != nil {
+				return err
+			}
+			pieces = append(pieces, p.piece)
+		}
+		return nil
+	})
+	if err != nil || len(pieces) == 0 {
+		t.Fatal(err, len(pieces))
+	}
+	tex := e.NewImage(9, 18)
+	for i, p := range pieces {
+		if p.tall() {
+			t.Fatalf("%s is unexpectedly vertical", p.path)
+		}
+		g := player{view: view{w: 1180, h: 860, nav: true}}
+		g.id, g.tex = i, tex
+		left, split := g.left(), g.split()
+		if g.sideBySide() || g.timeline() != (timeline{left + 168, g.w - 14, split - 22}) {
+			t.Fatalf("%s: timeline moved", p.path)
+		}
+		if x, y := g.sourceOrigin(); x != left || y != split {
+			t.Fatalf("%s: source moved", p.path)
+		}
+		if x0, y0, x1, y1 := g.artArea(); x0 != left || y0 != 38 || x1 != g.w || y1 != split-40 {
+			t.Fatalf("%s: art area moved", p.path)
+		}
+	}
+	order := (&player{}).order()
+	for i, id := range order {
+		if id != i {
+			t.Fatal("library order changed", order)
+		}
+	}
+}
+
+func TestVerticalLayout(t *testing.T) {
+	withLibrary(t)
+	pieces = []piece{{name: "Tall", w: 63, h: 56, fps: 30, count: 30}}
+	g := player{view: view{w: 1180, h: 860, nav: true}}
+	g.tex = e.NewImage(9, 18)
+	if !g.sideBySide() {
+		t.Fatal("63 x 56 should be vertical")
+	}
+	x0, y0, x1, y1 := g.artArea()
+	scale := min(float64(x1-x0)/567, float64(y1-y0)/1008)
+	if y0 != 38 || y1 != g.h-40 || 1008*scale < float64(y1-y0)-1 {
+		t.Fatalf("art does not fill the height: %v %v %v %v scale %.3f", x0, y0, x1, y1, scale)
+	}
+	sx, sy := g.sourceOrigin()
+	bar := g.timeline()
+	if sx != g.vsplit() || sy != 36 || bar.right > sx || bar.right <= bar.left || bar.y != g.h-22 {
+		t.Fatal("source or timeline misplaced", sx, sy, bar)
+	}
+	if g.rowsVisible() != (g.h-36-36)/rowHeight {
+		t.Fatal("source rows", g.rowsVisible())
+	}
+	g.vratio = 0.9
+	if g.vsplit() != g.w-320 {
+		t.Fatal("divider must leave the source pane room", g.vsplit())
+	}
+	g.vratio = 0
+	g.full = true
+	if g.sideBySide() {
+		t.Fatal("art view uses the whole window")
+	}
+	g.full = false
+	// A cramped window still gives the timeline a usable bar.
+	g.Layout(640, 420)
+	g.resizeLibrary(280)
+	if bar := g.timeline(); bar.right-bar.left < 40 {
+		t.Fatal("cramped timeline", bar)
+	}
+}
+
+func TestVerticalLibraryGroup(t *testing.T) {
+	withLibrary(t)
+	pieces = []piece{{name: "Wide A", w: 120, h: 44}, {name: "Tall B", w: 63, h: 56}, {name: "Wide C", w: 120, h: 44}}
+	g := player{view: view{w: 1180, h: 860, nav: true}}
+	if order := g.order(); order[0] != 0 || order[1] != 2 || order[2] != 1 {
+		t.Fatal(order)
+	}
+	g.layoutCards()
+	a, b, c := g.cards[0], g.cards[1], g.cards[2]
+	if a.top != 0 || c.top != a.height+4 || g.groupTop != c.top+c.height+4 || b.top != g.groupTop+groupHeight {
+		t.Fatal("group layout", a, b, c, g.groupTop)
+	}
+	pieces = pieces[:1]
+	g.cardWidth = 0
+	g.layoutCards()
+	if g.groupTop != -1 {
+		t.Fatal("no vertical works, no heading")
+	}
+}
+
+func TestSafeZoneGuide(t *testing.T) {
+	withLibrary(t)
+	pieces = []piece{{name: "Wide", w: 120, h: 44}, {name: "Tall", w: 63, h: 56}}
+	g := player{}
+	g.tex = e.NewImage(9, 18)
+	g.toggleGuide()
+	if g.guide || !strings.Contains(g.status, "vertical") {
+		t.Fatal("guide on a landscape work")
+	}
+	g.id = 1
+	g.toggleGuide()
+	if !g.guide {
+		t.Fatal("guide did not turn on")
+	}
+}
+
+func testFace(t *testing.T) font.Face {
+	t.Helper()
+	f, err := opentype.Parse(mono)
+	if err != nil {
+		t.Fatal(err)
+	}
+	face, err := opentype.NewFace(f, &opentype.FaceOptions{Size: 15, DPI: 72, Hinting: font.HintingFull})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return face
+}
+
+func TestExportSizes(t *testing.T) {
+	for _, tc := range []struct {
+		p          piece
+		w, h, step int
+		box        [4]int
+	}{
+		{piece{w: 60, h: 53}, 1080, 1920, 2, [4]int{0, 6, 1080, 1914}},
+		{piece{w: 63, h: 56}, 1080, 1920, 2, [4]int{0, 0, 1080, 1920}},
+		{piece{w: 120, h: 44}, 1920, 1080, 2, [4]int{223, 0, 1696, 1080}},
+	} {
+		w, h, step, box := exportSize(tc.p, 0, 0)
+		if w != tc.w || h != tc.h || step != tc.step || box.Min.X != tc.box[0] || box.Min.Y != tc.box[1] || box.Max.X != tc.box[2] || box.Max.Y != tc.box[3] {
+			t.Fatalf("%dx%d: %d %d %d %v", tc.p.w, tc.p.h, w, h, step, box)
+		}
+	}
+}
+
+func TestExportWork(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "tall.rwl")
+	cols, rows, frames, fps := 9, 8, 3, 30
+	var cells bytes.Buffer
+	for n := 0; n < frames*cols*rows; n++ {
+		binary.Write(&cells, binary.LittleEndian, uint16('█'))
+		cells.Write([]byte{byte(n), 40, 200})
+	}
+	pcm := make([]byte, 48000*frames/fps*4)
+	manifest, _ := json.Marshal(map[string]any{"version": 1, "title": "Tall test", "cols": cols, "rows": rows,
+		"fps": fps, "frames": frames, "background": "#101418", "audio": "audio.pcm"})
+	var archive bytes.Buffer
+	z := zip.NewWriter(&archive)
+	for name, data := range map[string][]byte{"manifest.json": manifest, "frames.bin": cells.Bytes(), "audio.pcm": pcm} {
+		f, _ := z.Create(name)
+		f.Write(data)
+	}
+	z.Close()
+	if err := os.WriteFile(path, archive.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	var stdout, stderr bytes.Buffer
+	if code := exportCommand(testFace(t), []string{path, out}, &stdout, &stderr); code != 0 {
+		t.Fatal(code, stderr.String())
+	}
+	for n := 0; n < frames; n++ {
+		f, err := os.Open(filepath.Join(out, "frame-000"+string(rune('0'+n))+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, err := png.Decode(f)
+		f.Close()
+		if err != nil || img.Bounds().Dx() != 1080 || img.Bounds().Dy() != 1920 {
+			t.Fatal("frame", n, err)
+		}
+	}
+	wav, err := os.ReadFile(filepath.Join(out, "audio.wav"))
+	if err != nil || len(wav) != 44+len(pcm) || string(wav[:4]) != "RIFF" {
+		t.Fatal("wav", err, len(wav))
+	}
+	if note, err := os.ReadFile(filepath.Join(out, "export.txt")); err != nil || !strings.Contains(string(note), "ffmpeg -framerate 30") {
+		t.Fatal("export.txt", err)
+	}
+	if code := exportCommand(testFace(t), []string{path}, &stdout, &stderr); code != 2 {
+		t.Fatal("missing folder must be refused")
+	}
+	if code := exportCommand(testFace(t), []string{path, out, "-size", "huge"}, &stdout, &stderr); code != 2 {
+		t.Fatal("bad size must be refused")
+	}
+}

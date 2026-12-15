@@ -11,6 +11,12 @@ import (
 type timeline struct{ left, right, y int }
 
 func (g *player) timeline() timeline {
+	if g.sideBySide() {
+		// Under a vertical artwork, inside its column. Keep the bar at least
+		// 40 px long even when a narrow window squeezes the column.
+		left := g.left() + 168
+		return timeline{left, max(left+40, g.vsplit()-14), g.h - 22}
+	}
 	return timeline{g.left() + 168, g.w - 14, g.split() - 22}
 }
 

@@ -32,7 +32,7 @@ Meeting these candidate guidelines does not guarantee that an experiment will wo
 
 Maintainers evaluate exhibition candidates individually and may request additional information or a different export. Publication requires separate approval and appropriate rights for the intended website use. Experiments remain welcome in the Lab even if they are never exhibited.
 
-**Lab Player.** Go, JavaScript, Python, or another language can generate a compatible `.rwl` file. Compatibility depends on the data you export. A package supplies a grid of colored characters for each frame and can include stereo audio, browsable source, and markers that connect particular frames to source lines. The player validates packages, reads their declared data locally, and plays them offline. Source listings are displayed and never executed. See the [package specification and first-artwork example](player/PACKAGES.md).
+**Lab Player.** Go, JavaScript, Python, or another language can generate a compatible `.rwl` file. Compatibility depends on the data you export. A package supplies a grid of colored characters for each frame and can include stereo audio, browsable source, and markers that connect particular frames to source lines. The player validates packages, reads their declared data locally, and plays them offline. Source listings are displayed and never executed. See the [package specification and first-artwork example](player/PACKAGES.md). A package can also be vertical, such as 9:16 for Instagram Reels and YouTube Shorts, and the player can export its frames for a video. See [Vertical works for Reels and Shorts](player/PACKAGES.md#vertical-works-for-reels-and-shorts).
 
 ## Bringing your work to the Lab
 

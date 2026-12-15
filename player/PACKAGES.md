@@ -77,3 +77,73 @@ Up to 128 candidate packages, 16 MiB per archive, 12 regular entries, 64 KiB man
 An artwork can add one stereo track. Set `"audio":"audio.pcm"` and include that ZIP member as headerless signed little-endian 16-bit PCM, left then right, at 48,000 samples per second per channel. Its length must equal exactly one visual loop: 48,000 × frame count ÷ FPS stereo sample pairs, four bytes per pair, up to 12 MiB. Bake mixing and the loop seam into the asset. Playback, pause, restart and the source timeline share the audio position. Omit audio for silent work.
 
 A source marker may add an inclusive one-based `endLine`, in the same file and at or after `line`. For example, `{"frame":64,"file":"source/score.py","line":31,"endLine":38}` spreads the highlight evenly from line 31 to 38 through the frame before the next marker (or the last frame of the loop). A one-frame interval shows its starting line. Short intervals may skip intermediate lines. Omit endLine for a fixed annotation. Follow uses the middle third of the source pane and yields immediately to manual browsing.
+
+## Vertical works for Reels and Shorts
+
+A package can be portrait as well as landscape. Nothing in the format changes: the grid in the manifest sets the shape, and every rule above still applies. Every existing package keeps working exactly as before. Use this section for new pieces meant for short-form video, such as Instagram Reels and YouTube Shorts, which are 9:16 and usually 1080 × 1920 pixels.
+
+### Choose the grid
+
+A cell is 9 pixels wide and 18 tall, so a 9:16 frame needs about 9 columns for every 8 rows. With the 60-row limit, two grids work best:
+
+| Grid | Frame in pixels | Why pick it |
+| --- | --- | --- |
+| 63 × 56 | 567 × 1008, exactly 9:16 | The most detail the format allows |
+| 60 × 53 | 540 × 954, within 1% of 9:16 | Exports at exactly twice its size, 1080 × 1908, so every cell edge stays sharp |
+
+Use **30 frames per second**, the rate both platforms expect. At 30 fps the 900-frame limit allows loops up to 30 seconds. A slow piece can use 15 fps for up to 60 seconds.
+
+### Your first vertical frames
+
+From `player/`, save this as `first_vertical.py` and run `python first_vertical.py` with Python 3.10 or newer. It writes `artworks/rising-light.rwl`, replacing that file if it exists. **Rising light** is three seconds of an amber bar climbing a 63 × 56 frame.
+
+```python
+import json
+import struct
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+cols, rows, fps, frames = 63, 56, 30, 90        # 9:16, three seconds
+header = dict(version=1, title="Rising light", cols=cols, rows=rows,
+              fps=fps, frames=frames, background="#0b0e1a",
+              sources=["source/first_vertical.py"])
+cells = bytearray()
+for n in range(frames):
+    lamp = rows - 1 - n * rows // frames        # climbs one row at a time
+    for y in range(rows):
+        for x in range(cols):
+            lit = y == lamp and abs(x - cols // 2) <= 2
+            ch, rgb = ("█", (247, 184, 98)) if lit else (" ", (255, 255, 255))
+            cells += struct.pack("<HBBB", ord(ch), *rgb)
+Path("artworks").mkdir(exist_ok=True)
+with ZipFile("artworks/rising-light.rwl", "w", ZIP_DEFLATED) as artwork:
+    artwork.writestr("manifest.json", json.dumps(header))
+    artwork.writestr("frames.bin", bytes(cells))
+    artwork.write(__file__, "source/first_vertical.py")
+```
+
+### Compose for a phone
+
+Short-form apps lay captions, the account name and buttons over the top, the bottom and the right edge of a video. Keep the subject and any text in the middle of the frame. In the player, press **G** on a vertical work to shade the areas to avoid: the top 12%, the bottom 20% and a strip of 12% down the right side. These figures are a conservative rule of thumb, not a published platform specification. Check a test upload before relying on an edge.
+
+Tall frames suit vertical motion: things that rise, fall, stack or grow. Fine detail works best as Braille dots (2 × 4 per cell) or eighth blocks, as in the landscape pieces.
+
+### How the player shows vertical works
+
+The player recognises a work as vertical when its frame is taller than it is wide. It puts the source pane beside the artwork instead of under it, so the artwork can use the full window height. Vertical works are listed under their own **Vertical** heading at the end of the library. Landscape works keep the original layout.
+
+### Export for posting
+
+The player can write a work's frames as PNG images, sized for video, and its sound as a WAV file:
+
+```sh
+./lab-player -export ../my-piece/my-piece.rwl my-piece-frames
+```
+
+Vertical works export at 1080 × 1920 and landscape works at 1920 × 1080. Add `-size 1080x1920` to choose a size. The work keeps its shape and is centred on its own background color. Export opens no window and plays no sound. It creates the folder if needed and writes `frame-0000.png` onwards, `audio.wav` for works with sound and, last, `export.txt`. Files with those names are replaced. `export.txt` holds the command that joins the frames into a video with [ffmpeg](https://ffmpeg.org/), which you install and run yourself; the player never runs it. For example:
+
+```sh
+ffmpeg -framerate 30 -i frame-%04d.png -i audio.wav -r 30 -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -b:a 192k -shortest video.mp4
+```
+
+On Windows the export command is `.\LabPlayer.exe -export ..\my-piece\my-piece.rwl my-piece-frames`. The Windows player shows no console messages, so wait for `export.txt` to appear in the folder.

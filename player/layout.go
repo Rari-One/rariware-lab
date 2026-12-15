@@ -1,0 +1,94 @@
+package main
+
+import (
+	"image/color"
+
+	e "github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+)
+
+// Vertical works (taller than wide on screen, such as 9:16 pieces for
+// short-form video) get a side-by-side layout: the artwork keeps the full
+// window height and the source pane moves to its right. Landscape works
+// keep the original stacked layout, with every position unchanged.
+
+// tall reports whether a piece is taller than it is wide once its 9 x 18
+// pixel cells are drawn. Only the grid decides it; no manifest field is
+// needed, so every existing package keeps its layout.
+func (p piece) tall() bool { return p.h*18 > p.w*9 }
+
+func (g *player) sideBySide() bool {
+	return !g.full && g.tex != nil && g.id < len(pieces) && pieces[g.id].tall()
+}
+
+// vsplit is the x position of the divider between a vertical artwork and
+// its source pane. By default it leaves the artwork exactly enough room to
+// fill the window height; dragging the divider overrides that.
+func (g *player) vsplit() int {
+	left := g.left()
+	lo, hi := left+240, g.w-320
+	if hi < lo {
+		return (left + g.w) / 2
+	}
+	if g.vratio > 0 {
+		return max(lo, min(hi, left+int(g.vratio*float64(g.w-left))))
+	}
+	p := pieces[g.id]
+	artHeight := g.h - 38 - 40
+	want := left + int(float64(artHeight)*float64(p.w*9)/float64(p.h*18)) + 24
+	return max(lo, min(hi, want))
+}
+
+// artArea is the box the artwork is scaled into, before any status message.
+func (g *player) artArea() (x0, y0, x1, y1 int) {
+	switch {
+	case g.full:
+		return 0, 0, g.w, g.h
+	case g.sideBySide():
+		return g.left(), 38, g.vsplit(), g.h - 40
+	default:
+		return g.left(), 38, g.w, g.split() - 40
+	}
+}
+
+// sourceOrigin is the top-left corner of the source pane's header bar.
+func (g *player) sourceOrigin() (x, y int) {
+	if g.sideBySide() {
+		return g.vsplit(), 36
+	}
+	return g.left(), g.split()
+}
+
+// The safe-zone guide shades the parts of a vertical frame that short-form
+// video apps usually cover with captions, the account name and buttons.
+// These fractions are a conservative rule of thumb, not a platform spec.
+const (
+	safeTop    = 0.12
+	safeBottom = 0.20
+	safeRight  = 0.12
+)
+
+func (g *player) drawSafeZones(s *e.Image, x, y, w, h float32) {
+	shade := color.NRGBA{0, 0, 0, 120}
+	top, bottom, right := h*safeTop, h*safeBottom, w*safeRight
+	vector.DrawFilledRect(s, x, y, w, top, shade, false)
+	vector.DrawFilledRect(s, x, y+h-bottom, w, bottom, shade, false)
+	vector.DrawFilledRect(s, x+w-right, y+top, right, h-top-bottom, shade, false)
+	accent := g.colors().accent
+	vector.StrokeRect(s, x, y+top, w-right, h-top-bottom, 1, color.NRGBA{accent.R, accent.G, accent.B, 200}, false)
+}
+
+// order lists pieces as the library shows them: landscape works first in
+// filename order, then a Vertical group. With no vertical works it is the
+// plain filename order, exactly as before.
+func (g *player) order() []int {
+	var wide, tall []int
+	for i, p := range pieces {
+		if p.tall() {
+			tall = append(tall, i)
+		} else {
+			wide = append(wide, i)
+		}
+	}
+	return append(wide, tall...)
+}

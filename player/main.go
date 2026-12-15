@@ -64,6 +64,23 @@ func (g *player) mask(ch rune) *image.Alpha {
 	g.masks[ch] = a
 	return a
 }
+
+// paintCell draws cell i of a frame into an RGBA pixel buffer that is
+// cols cells wide: the glyph mask blends the cell's ink over the background.
+// The player and the frame exporter share it, so exports match the screen.
+func paintCell(pixels []byte, cols, i int, v []byte, a *image.Alpha, bg [3]byte) {
+	for y := 0; y < 18; y++ {
+		base := ((i/cols*18+y)*cols*9 + i%cols*9) * 4
+		for x := 0; x < 9; x++ {
+			alpha := int(a.Pix[y*9+x])
+			for k := 0; k < 3; k++ {
+				pixels[base+x*4+k] = byte((int(v[2+k])*alpha + int(bg[k])*(255-alpha) + 127) / 255)
+			}
+			pixels[base+x*4+3] = 255
+		}
+	}
+}
+
 func (g *player) paint() {
 	p := pieces[g.id]
 	n := g.frame()
@@ -75,17 +92,7 @@ func (g *player) paint() {
 			if g.last >= 0 && bytes.Equal(v[:5], g.raw[g.last*stride+i*5:g.last*stride+i*5+5]) {
 				continue
 			}
-			a := g.mask(rune(binary.LittleEndian.Uint16(v)))
-			for y := 0; y < 18; y++ {
-				base := ((i/p.w*18+y)*p.w*9 + i%p.w*9) * 4
-				for x := 0; x < 9; x++ {
-					alpha := int(a.Pix[y*9+x])
-					for k := 0; k < 3; k++ {
-						g.pixels[base+x*4+k] = byte((int(v[2+k])*alpha + int(p.bg[k])*(255-alpha) + 127) / 255)
-					}
-					g.pixels[base+x*4+3] = 255
-				}
-			}
+			paintCell(g.pixels, p.w, i, v, g.mask(rune(binary.LittleEndian.Uint16(v))), p.bg)
 		}
 		g.tex.WritePixels(g.pixels)
 		g.last = n
@@ -99,6 +106,10 @@ func main() {
 	face, err := opentype.NewFace(f, &opentype.FaceOptions{Size: 15, DPI: 72, Hinting: font.HintingFull})
 	if err != nil {
 		panic(err)
+	}
+	if len(os.Args) > 1 && os.Args[1] == "-export" {
+		// Headless: no window, no sound device. See export.go.
+		os.Exit(exportCommand(face, os.Args[2:], os.Stdout, os.Stderr))
 	}
 	g := player{face: face, masks: map[rune]*image.Alpha{}}
 	exe, err := os.Executable()
@@ -118,7 +129,7 @@ func main() {
 	}
 	if g.tex == nil && len(pieces) > 0 {
 		openError := g.status
-		g.selectPiece(0)
+		g.selectPiece(g.order()[0])
 		if openError != "" {
 			g.status = openError
 		}
