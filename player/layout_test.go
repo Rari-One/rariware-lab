@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	e "github.com/hajimehoshi/ebiten/v2"
 	"golang.org/x/image/font"
@@ -270,7 +271,7 @@ func TestExportWork(t *testing.T) {
 		binary.Write(&cells, binary.LittleEndian, uint16('█'))
 		cells.Write([]byte{byte(n), 40, 200})
 	}
-	pcm := make([]byte, 48000*frames/fps*4)
+	pcm := bytes.Repeat([]byte{1, 2, 3, 4}, 48000*frames/fps)
 	manifest, _ := json.Marshal(map[string]any{"version": 1, "title": "Tall test", "cols": cols, "rows": rows,
 		"fps": fps, "frames": frames, "background": "#101418", "audio": "audio.pcm"})
 	var archive bytes.Buffer
@@ -300,10 +301,10 @@ func TestExportWork(t *testing.T) {
 		}
 	}
 	wav, err := os.ReadFile(filepath.Join(out, "audio.wav"))
-	if err != nil || len(wav) != 44+len(pcm) || string(wav[:4]) != "RIFF" {
+	if err != nil || len(wav) != 44+len(pcm) || string(wav[:4]) != "RIFF" || !bytes.Equal(wav[44:], pcm) {
 		t.Fatal("wav", err, len(wav))
 	}
-	if note, err := os.ReadFile(filepath.Join(out, "export.txt")); err != nil || !strings.Contains(string(note), "ffmpeg -framerate 30") {
+	if note, err := os.ReadFile(filepath.Join(out, "export.txt")); err != nil || !strings.Contains(string(note), "3 frames at 30 fps") {
 		t.Fatal("export.txt", err)
 	}
 	// A second export into the same folder removes stale frames from a
@@ -329,5 +330,43 @@ func TestExportWork(t *testing.T) {
 	}
 	if code := exportCommand(testFace(t), []string{path, out, "-size", "huge"}, &stdout, &stderr); code != 2 {
 		t.Fatal("bad size must be refused")
+	}
+}
+
+func TestPortraitCaptureResize(t *testing.T) {
+	g := player{view: view{full: true, capture: true, nav: true, guide: true}}
+	for _, size := range [][2]int{{360, 640}, {1080, 1920}, {1920, 1080}, {540, 954}} {
+		w, h := g.Layout(size[0], size[1])
+		l, top, r, b := g.artArea()
+		if w != size[0] || h != size[1] || l != 0 || top != 0 || r != w || b != h {
+			t.Fatal(size, l, top, r, b)
+		}
+	}
+	now := time.Now()
+	g.artInput(now, 530, 10, true)
+	if g.artExitHit(now, 530, 10) {
+		t.Fatal("invisible exit button intercepted a click")
+	}
+	g.full, g.capture = false, false
+	if w, h := g.Layout(360, 640); w != 640 || h != 640 {
+		t.Fatal(w, h)
+	}
+}
+
+func TestAudioFrameBoundaries(t *testing.T) {
+	withLibrary(t)
+	pieces = []piece{{fps: 30, count: 720}}
+	g := player{view: view{paused: true}}
+	for _, fps := range []int{15, 20, 29, 30} {
+		pieces[0].fps = fps
+		for i := 0; i <= 720; i++ {
+			if err := g.seekFrame(i); err != nil {
+				t.Fatal(err)
+			}
+			sample := int64(g.elapsed()) * 48000 / int64(time.Second)
+			if sample != int64((i*48000+fps-1)/fps) || g.frame() != i%720 {
+				t.Fatal(fps, i, sample, g.frame())
+			}
+		}
 	}
 }

@@ -4,7 +4,7 @@ Watch a swallow lift off carbon paper, hear a moon cross a galaxy, or open an ex
 
 ## Open the player
 
-Download the archive for your operating system and `SHA256SUMS.txt` from the same [official Lab Player release](https://github.com/Rari-One/rariware-lab/releases). Each archive contains the player and four artworks. The source archives are for building from code.
+Download the archive for your operating system and `SHA256SUMS.txt` from the same [official Lab Player release](https://github.com/Rari-One/rariware-lab/releases). Each archive contains the player and five artworks. The source archives are for building from code.
 
 ### Windows x64
 
@@ -46,9 +46,15 @@ Each tick marks a passage the artist chose. Drag the timeline to preview frames 
 - For pieces with sound, use your system’s sound output and volume controls.
 - Vertical works, such as 9:16 pieces made for short-form video, open with the source pane beside the artwork, so the artwork uses the full window height. Drag the divider between them to share the room differently. **G** shades the parts of the frame that short-form video apps cover with their own controls. Vertical works are listed under **Vertical** at the end of the library.
 
+## Record a clean view
+
+Select **Kelp Light** under **Vertical**. Use **G** to preview safe zones, then press **F11** for fullscreen capture. The player hides the cursor, guide, controls, messages and exit hint, even while you move the mouse or restart with **R**. Press **F11** or **Escape** to return to the regular window.
+
+In your screen recorder, select the player, turn off cursor capture and crop any surrounding margins. The player fits the entire grid without stretching it. Kelp Light uses a 540 × 954 grid in pixels, slightly wider than 9:16. For an exact 1080 × 1920 canvas with six pixels of padding above and below, use frame export.
+
 ## Open another artwork
 
-Drop a local `.rwl` onto the window. The player reads the file where you dropped it from and remembers its path until you quit. If you select that title again, the player reads the same file again. To keep a work in the library across launches, copy it into `artworks/` beside the executable. The player scans that folder in filename order at startup. The showcase contains the four works listed below.
+Drop a local `.rwl` onto the window. The player reads the file where you dropped it from and remembers its path until you quit. If you select that title again, the player reads the same file again. To keep a work in the library across launches, copy it into `artworks/` beside the executable. The player scans that folder in filename order at startup. The showcase contains the five works listed below.
 
 You can also open a file from PowerShell. After building from the repository, try this from the `player/` folder:
 
@@ -66,13 +72,15 @@ For a silent work, elapsed time determines which frame to draw. For a work with 
 
 ## Export a work as video frames
 
-The player can write any work's frames as PNG images and its sound as a WAV file, ready to be joined into a video. From the `player/` folder on Linux:
+**Use an empty folder dedicated to this export.** Before writing any frames, the player deletes existing regular files in that folder named `frame-NNNN.png` (exactly four digits), `audio.wav` or `export.txt`, even if another program created them. A shorter export removes extra frames and a silent export removes the previous audio. If export fails, deleted files are not restored.
+
+The player can write any work's frames as PNG images and its sound as a WAV file, ready to be joined into a video. From the extracted collection on Linux:
 
 ```sh
-./lab-player -export ../redbird/redbird.rwl redbird-frames
+./lab-player -export artworks/kelp-light.rwl kelp-frames
 ```
 
-On Windows, use `.\LabPlayer.exe -export ..\redbird\redbird.rwl redbird-frames` and wait for `export.txt` to appear in the folder. Export opens no window and plays nothing. It writes only into the folder you name, and `export.txt` holds the ffmpeg command that makes the video. See [Vertical works for Reels and Shorts](PACKAGES.md#vertical-works-for-reels-and-shorts) for sizes and details.
+On Windows, use `.\LabPlayer.exe -export artworks\kelp-light.rwl kelp-frames` and wait for `export.txt` to appear in the folder. Export opens no window and plays nothing. The report lists the frame rate, dimensions and optional audio. Import the numbered PNGs at that rate and align the WAV with frame zero. See [Vertical works for Reels and Shorts](PACKAGES.md#vertical-works-for-reels-and-shorts) for sizes and details.
 
 ## Make your first artwork
 
@@ -84,6 +92,7 @@ Try the [two-frame recipe and package reference](PACKAGES.md), or explore one of
 | [Umbra Choir](../umbra-choir/) | Python, stereo | A single score drives stars and ringing glass |
 | [The Twenty-Fifth Window](../twenty-fifth-window/) | Python, stereo | Layered scenery and beat-driven lights |
 | [Endpaper Tide](../endpaper-tide/) | JavaScript, silent | Combed ribbons of pixel color |
+| [Kelp Light](../kelp-light/) | Python, stereo | Vertical kelp forest with musical bubbles |
 
 ## Build and share
 
@@ -109,7 +118,7 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o lab
 ./lab-player
 ```
 
-For a portable distribution, put the executable, `artworks/`, the [dependency notices](notices/), the [MIT license](../LICENSE) and the platform’s branding assets in one collection folder. Use a ZIP for Windows and a gzip-compressed tar archive for Linux, with the Linux executable set to mode 0755.
+For the v0.3.0 showcase, copy `kelp-light/kelp-light.rwl` into the staged `artworks/` folder alongside the four original works. For a portable distribution, put the executable, `artworks/`, the [dependency notices](notices/), the [MIT license](../LICENSE) and the platform’s branding assets in one collection folder. Use a ZIP for Windows and a gzip-compressed tar archive for Linux, with the Linux executable set to mode 0755.
 
 The [identity assets](identity/README.md) include the SVG masters, Linux desktop icon and instructions for regenerating the artwork.
 

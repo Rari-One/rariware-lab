@@ -173,6 +173,7 @@ func (g *player) drawLibrary(s *e.Image) {
 var shortcuts = [][2]string{
 	{"Space", "Pause or resume"}, {"R", "Restart work"}, {"[  /  ]", "Previous / next work"},
 	{",  /  .", "Step one frame while paused"}, {"F  /  Esc", "Toggle Art view / leave Art view"},
+	{"F11", "Clean fullscreen / return"},
 	{"G", "Safe-zone guide on vertical works"}, {"Tab", "Hide or show library"}, {"Up / Down", "Scroll source one line"}, {"Page Up / Down", "Scroll source one page"},
 	{"Left / Right", "Scroll source horizontally"}, {"T", "Switch Lab / IDE theme"}, {"F1  /  Esc", "Toggle controls / close guide"},
 	{"Click tick / drag", "Jump to a marker / seek"}, {"Drop a .rwl", "Open a work for this session"},
@@ -180,14 +181,14 @@ var shortcuts = [][2]string{
 
 func (g *player) drawShortcuts(s *e.Image) {
 	p := g.colors()
-	w, h := 520, 80+len(shortcuts)*24
+	w, h := 520, 80+len(shortcuts)*22
 	x, y := (g.w-w)/2, (g.h-h)/2
 	vector.DrawFilledRect(s, float32(x), float32(y), float32(w), float32(h), p.divider, false)
 	vector.DrawFilledRect(s, float32(x+1), float32(y+1), float32(w-2), float32(h-2), p.panel, false)
 	text.Draw(s, "Controls", g.face, x+20, y+30, p.ink)
 	text.Draw(s, "[Close]", g.face, x+w-84, y+30, p.accent)
 	for i, row := range shortcuts {
-		base := y + 66 + i*24
+		base := y + 66 + i*22
 		text.Draw(s, row[0], g.face, x+20, base, p.accent)
 		text.Draw(s, row[1], g.face, x+186, base, p.ink)
 	}

@@ -19,10 +19,8 @@ import (
 	"golang.org/x/image/font"
 )
 
-// Frame export turns a work into numbered PNG images and a WAV file, ready
-// to be joined into a video for short-form platforms by a separate encoder
-// such as ffmpeg. The player never runs that encoder itself: export only
-// reads the package and writes files into the folder it is given.
+// Frame export turns a work into numbered PNG images and a WAV file, for editing.
+// It reads the package and writes files into the folder it is given.
 //
 //	lab-player -export <work.rwl> <output folder> [-size WIDTHxHEIGHT]
 //
@@ -107,24 +105,17 @@ func exportWork(face font.Face, path, dir string, w, h int) (string, error) {
 			return "", err
 		}
 	}
-	audio := ""
 	if len(work.pcm) > 0 {
 		if err := os.WriteFile(filepath.Join(dir, "audio.wav"), wavFile(work.pcm), 0o644); err != nil {
 			return "", err
 		}
-		audio = " -i audio.wav"
 	}
-	command := fmt.Sprintf("ffmpeg -framerate %d -i frame-%%04d.png%s -r 30 -c:v libx264 -pix_fmt yuv420p -crf 18", p.fps, audio)
-	if audio != "" {
-		command += " -c:a aac -b:a 192k -shortest"
-	}
-	command += " video.mp4"
 	report := fmt.Sprintf("%s\n%d frames at %d fps (%s), %dx%d pixels, written to %s\n", p.name, p.count, p.fps,
 		clockLabel(p.count, p.fps), w, h, dir)
-	if audio != "" {
+	if len(work.pcm) > 0 {
 		report += "Sound: audio.wav, 48 kHz stereo, exactly one loop.\n"
 	}
-	report += "To make a video, run this in that folder:\n  " + command + "\n"
+	report += "Sequence starts at frame-0000.png. Use the frame rate above when importing.\n"
 	// export.txt is written last, so its presence means the export finished.
 	if err := os.WriteFile(filepath.Join(dir, "export.txt"), []byte(report), 0o644); err != nil {
 		return "", err
