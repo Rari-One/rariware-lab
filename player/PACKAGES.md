@@ -134,12 +134,14 @@ The player recognises a work as vertical when its frame is taller than it is wid
 
 ### Export for posting
 
+**Use an empty folder dedicated to this export.** Before writing any frames, the player deletes existing regular files in that folder named `frame-NNNN.png` (exactly four digits), `audio.wav` or `export.txt`, even if another program created them. A shorter export removes extra frames and a silent export removes the previous audio. If export fails, deleted files are not restored.
+
 The player can write a work's frames as PNG images, sized for video, and its sound as a WAV file:
 
 ```sh
 ./lab-player -export ../my-piece/my-piece.rwl my-piece-frames
 ```
 
-Vertical works export at 1080 × 1920 and landscape works at 1920 × 1080. Add `-size 1080x1920` to choose a size. The work keeps its shape and is centred on its own background color. Export opens no window and plays no sound. It creates the folder if needed and writes `frame-0000.png` onwards, `audio.wav` for works with sound and, last, `export.txt`. It first removes any `frame-NNNN.png`, `audio.wav` and `export.txt` an earlier export left there, so old frames never end up in the video. Other files in the folder are left alone. Use a dedicated folder. The report lists the original frame rate and dimensions. Import the sequence at that rate and start the optional WAV at frame zero. The player does not encode video.
+Vertical works export at 1080 × 1920 and landscape works at 1920 × 1080. Add `-size 1080x1920` to choose a size. The work keeps its shape and is centred on its own background color. Export opens no window and plays no sound. It creates the folder if needed and writes `frame-0000.png` onwards, `audio.wav` for works with sound and, last, `export.txt`. The report lists the original frame rate and dimensions. Import the sequence at that rate and start the optional WAV at frame zero. The player does not encode video.
 
 On Windows the export command is `.\LabPlayer.exe -export ..\my-piece\my-piece.rwl my-piece-frames`. The Windows player shows no console messages, so wait for `export.txt` to appear in the folder.

@@ -72,13 +72,15 @@ For a silent work, elapsed time determines which frame to draw. For a work with 
 
 ## Export a work as video frames
 
+**Use an empty folder dedicated to this export.** Before writing any frames, the player deletes existing regular files in that folder named `frame-NNNN.png` (exactly four digits), `audio.wav` or `export.txt`, even if another program created them. A shorter export removes extra frames and a silent export removes the previous audio. If export fails, deleted files are not restored.
+
 The player can write any work's frames as PNG images and its sound as a WAV file, ready to be joined into a video. From the extracted collection on Linux:
 
 ```sh
 ./lab-player -export artworks/kelp-light.rwl kelp-frames
 ```
 
-On Windows, use `.\LabPlayer.exe -export artworks\kelp-light.rwl kelp-frames` and wait for `export.txt` to appear in the folder. Export opens no window and plays nothing. Use a new folder because matching output names are replaced. The report lists the frame rate, dimensions and optional audio. Import the numbered PNGs at that rate and align the WAV with frame zero. See [Vertical works for Reels and Shorts](PACKAGES.md#vertical-works-for-reels-and-shorts) for sizes and details.
+On Windows, use `.\LabPlayer.exe -export artworks\kelp-light.rwl kelp-frames` and wait for `export.txt` to appear in the folder. Export opens no window and plays nothing. The report lists the frame rate, dimensions and optional audio. Import the numbered PNGs at that rate and align the WAV with frame zero. See [Vertical works for Reels and Shorts](PACKAGES.md#vertical-works-for-reels-and-shorts) for sizes and details.
 
 ## Make your first artwork
 
