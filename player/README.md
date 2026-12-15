@@ -44,6 +44,7 @@ Each tick marks a passage the artist chose. Drag the timeline to preview frames 
 - Drag the library’s right edge to give long titles more room. Drag it to the left edge to hide the library. **Tab** opens or closes it. Drag the divider below the timeline to give the source more room.
 - Open **Controls** for the keyboard shortcuts, timeline gestures and file drop. **F1** also opens it in Art view. **T** switches between the Lab and IDE themes. IDE gives the viewer a black background and changes the source text colors.
 - For pieces with sound, use your system’s sound output and volume controls.
+- Vertical works, such as 9:16 pieces made for short-form video, open with the source pane beside the artwork, so the artwork uses the full window height. Drag the divider between them to share the room differently. **G** shades the parts of the frame that short-form video apps cover with their own controls. Vertical works are listed under **Vertical** at the end of the library.
 
 ## Open another artwork
 
@@ -62,6 +63,16 @@ On Linux, the equivalent command from that folder is `./lab-player ../long-way-r
 A frame is a grid of characters. Each cell holds one character and its ink color. In [main.go](main.go), `paint` compares the current frame with the last one and redraws the cells that changed. The player draws Braille dots and fractional blocks directly. It uses the bundled JetBrains Mono font for ordinary text.
 
 For a silent work, elapsed time determines which frame to draw. For a work with music, the audio position supplies that time. Read `seekFrame` in [transport.go](transport.go) to see how the player finds the first audio sample in a frame. Then look at `activeMarker` in [ui.go](ui.go) to see how the frame number selects the passage to highlight. The player displays the packaged source as text. Playback runs offline, and the player keeps the library additions and viewing preferences in memory.
+
+## Export a work as video frames
+
+The player can write any work's frames as PNG images and its sound as a WAV file, ready to be joined into a video. From the `player/` folder on Linux:
+
+```sh
+./lab-player -export ../redbird/redbird.rwl redbird-frames
+```
+
+On Windows, use `.\LabPlayer.exe -export ..\redbird\redbird.rwl redbird-frames` and wait for `export.txt` to appear in the folder. Export opens no window and plays nothing. It writes only into the folder you name, and `export.txt` holds the ffmpeg command that makes the video. See [Vertical works for Reels and Shorts](PACKAGES.md#vertical-works-for-reels-and-shorts) for sizes and details.
 
 ## Make your first artwork
 

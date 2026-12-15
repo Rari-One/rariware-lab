@@ -41,6 +41,9 @@ type libraryCard struct {
 
 const cardsTop = 64
 
+// groupHeight is the room the Vertical heading takes in the library list.
+const groupHeight = 30
+
 func (g *player) sidebarWidth() int {
 	width := g.navWidth
 	if width == 0 {
@@ -61,13 +64,20 @@ func (g *player) resizeLibrary(x int) {
 func (g *player) layoutCards() {
 	width := g.sidebarWidth()
 	if g.cardWidth != width || len(g.cards) != len(pieces) {
-		g.cards = g.cards[:0]
+		g.cards = make([]libraryCard, len(pieces))
 		g.cardHeight = 0
+		g.groupTop = -1
 		cols := max(1, (width-42)/9)
-		for _, p := range pieces {
+		for _, i := range g.order() {
+			p := pieces[i]
+			if p.tall() && g.groupTop < 0 {
+				// Vertical works follow under their own heading.
+				g.groupTop = g.cardHeight
+				g.cardHeight += groupHeight
+			}
 			lines := wrapText(strings.TrimSpace(p.name), cols)
 			h := len(lines)*19 + 12
-			g.cards = append(g.cards, libraryCard{g.cardHeight, h, lines})
+			g.cards[i] = libraryCard{g.cardHeight, h, lines}
 			g.cardHeight += h + 4
 		}
 		g.cardWidth = width
@@ -96,6 +106,24 @@ func (g *player) libraryInput(x, y int, click bool, wheel float64) {
 	}
 }
 
+// visibleCards lists the cards that fall inside the library viewport, in
+// the order they are shown. Cards are stored by piece number, which is not
+// the display order once a Vertical group exists, so walk g.order().
+func (g *player) visibleCards() []int {
+	var out []int
+	for _, i := range g.order() {
+		c := g.cards[i]
+		y := cardsTop + c.top - g.offset
+		if y >= g.h {
+			break
+		}
+		if y+c.height > cardsTop {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
 func (g *player) drawLibrary(s *e.Image) {
 	g.layoutCards()
 	p := g.colors()
@@ -119,14 +147,12 @@ func (g *player) drawLibrary(s *e.Image) {
 		s.DrawImage(mark, op)
 	}
 	list := s.SubImage(image.Rect(0, cardsTop, w-5, g.h)).(*e.Image)
-	for i, c := range g.cards {
+	if g.groupTop >= 0 {
+		text.Draw(list, "VERTICAL", g.face, 12, cardsTop+g.groupTop-g.offset+20, p.ink)
+	}
+	for _, i := range g.visibleCards() {
+		c := g.cards[i]
 		y := cardsTop + c.top - g.offset
-		if y >= g.h {
-			break
-		}
-		if y+c.height <= cardsTop {
-			continue
-		}
 		bg, fg := p.panel, p.ink
 		active := i == g.id && g.tex != nil
 		if active {
@@ -147,7 +173,7 @@ func (g *player) drawLibrary(s *e.Image) {
 var shortcuts = [][2]string{
 	{"Space", "Pause or resume"}, {"R", "Restart work"}, {"[  /  ]", "Previous / next work"},
 	{",  /  .", "Step one frame while paused"}, {"F  /  Esc", "Toggle Art view / leave Art view"},
-	{"Tab", "Hide or show library"}, {"Up / Down", "Scroll source one line"}, {"Page Up / Down", "Scroll source one page"},
+	{"G", "Safe-zone guide on vertical works"}, {"Tab", "Hide or show library"}, {"Up / Down", "Scroll source one line"}, {"Page Up / Down", "Scroll source one page"},
 	{"Left / Right", "Scroll source horizontally"}, {"T", "Switch Lab / IDE theme"}, {"F1  /  Esc", "Toggle controls / close guide"},
 	{"Click tick / drag", "Jump to a marker / seek"}, {"Drop a .rwl", "Open a work for this session"},
 }

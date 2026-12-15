@@ -96,7 +96,10 @@ func (g *player) prepareListing() {
 		g.listing = append(g.listing, l)
 	}
 }
-func (g *player) rowsVisible() int { return max(1, (g.h-g.split()-36)/rowHeight) }
+func (g *player) rowsVisible() int {
+	_, top := g.sourceOrigin()
+	return max(1, (g.h-top-36)/rowHeight)
+}
 func (g *player) reveal(line int) {
 	rows := g.rowsVisible()
 	// The middle third is a quiet zone for adjacent annotations.
@@ -109,7 +112,8 @@ func (g *player) reveal(line int) {
 func (g *player) drawListing(s *e.Image) {
 	p := g.colors()
 	syntaxColors := p.syntax
-	left, top := g.left(), g.split()+34
+	left, top := g.sourceOrigin()
+	top += 34
 	advance, _ := g.face.GlyphAdvance('0')
 	marker := g.activeMarker()
 	for row := 0; row < g.rowsVisible() && g.line+row < len(g.listing); row++ {

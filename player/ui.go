@@ -33,7 +33,10 @@ type view struct {
 	scrubX                                    int
 	navWidth, cardWidth, cardHeight           int
 	cards                                     []libraryCard
+	groupTop                                  int
 	resizingNav, help, ide                    bool
+	vratio                                    float64
+	guide                                     bool
 }
 
 func (g *player) selectPiece(i int) error {
@@ -173,7 +176,7 @@ func (g *player) Update() error {
 	if g.full {
 		playbackKey := key(e.KeySpace) || key(e.KeyR) || key(e.KeyBracketLeft) || key(e.KeyBracketRight)
 		stepKey := g.paused && (key(e.KeyComma) || key(e.KeyPeriod))
-		g.artInput(now, x, y, playbackKey || stepKey || key(e.KeyT) || key(e.KeyF1) || key(e.KeyEscape))
+		g.artInput(now, x, y, playbackKey || stepKey || key(e.KeyT) || key(e.KeyG) || key(e.KeyF1) || key(e.KeyEscape))
 	}
 	if files := e.DroppedFiles(); files != nil {
 		g.openDrop(files)
@@ -198,6 +201,9 @@ func (g *player) Update() error {
 	}
 	if key(e.KeyT) || !g.full && click && y < 36 && x >= 540 && x < 640 {
 		g.ide = !g.ide
+	}
+	if key(e.KeyG) || !g.full && click && y < 36 && x >= 650 && x < 800 && g.guideLabelFits() && g.tex != nil && pieces[g.id].tall() {
+		g.toggleGuide()
 	}
 	if g.resizingNav {
 		g.resizeLibrary(x)
@@ -267,20 +273,31 @@ func (g *player) Update() error {
 		g.followMarker()
 		return err
 	}
+	side := g.sideBySide()
 	onDivider := g.tex != nil && x >= g.left() && y >= g.split()-6 && y < g.split()+5
+	if side {
+		onDivider = y >= 36 && x >= g.vsplit()-5 && x < g.vsplit()+5
+	}
 	if click && onDivider {
 		g.dragging = true
 	}
 	if !e.IsMouseButtonPressed(e.MouseButtonLeft) {
 		g.dragging = false
 	}
-	if onDivider || g.dragging {
+	switch {
+	case (onDivider || g.dragging) && side:
+		e.SetCursorShape(e.CursorShapeEWResize)
+	case onDivider || g.dragging:
 		e.SetCursorShape(e.CursorShapeNSResize)
-	} else {
+	default:
 		e.SetCursorShape(e.CursorShapeDefault)
 	}
 	if g.dragging {
-		g.ratio = float64(max(120, min(g.h-108, y))) / float64(g.h)
+		if side {
+			g.vratio = float64(max(1, x-g.left())) / float64(max(1, g.w-g.left()))
+		} else {
+			g.ratio = float64(max(120, min(g.h-108, y))) / float64(g.h)
+		}
 		return nil
 	}
 	_, wheel := e.Wheel()
@@ -290,12 +307,13 @@ func (g *player) Update() error {
 	if g.tex == nil || len(g.lines) == 0 {
 		return nil
 	}
-	if x >= g.left() && y >= g.split() {
+	sx, sy := g.sourceOrigin()
+	if x >= sx && y >= sy {
 		if wheel != 0 {
 			g.sourceScroll(-int(wheel) * 3)
 		}
-		if click && y < g.split()+30 {
-			local := x - g.left()
+		if click && y < sy+30 {
+			local := x - sx
 			if local < 100 {
 				g.file = (g.file + 1) % len(g.lines)
 				g.prepareListing()
@@ -359,24 +377,25 @@ func (g *player) Draw(s *e.Image) {
 	}
 	label := func(x, y int, str string, c color.Color) { text.Draw(s, str, g.face, x, y, c) }
 	left := g.left()
-	top, bottom := 38, g.split()-40
-	if g.full {
-		top = 0
-		bottom = g.h
-	}
+	artLeft, top, artRight, bottom := g.artArea()
 	if !g.full && g.status != "" {
 		// Reserve space for the message above the artwork, even with the library closed.
-		top += g.drawMessage(s, g.status, left+10, top+16, g.w-left-20)
+		top += g.drawMessage(s, g.status, left+10, top+16, artRight-left-20)
 	}
 	if g.tex != nil && bottom > top {
 		g.paint()
 		p := pieces[g.id]
 		aw, ah := float64(p.w*9), float64(p.h*18)
-		scale := math.Min(float64(g.w-left)/aw, float64(bottom-top)/ah)
+		scale := math.Min(float64(artRight-artLeft)/aw, float64(bottom-top)/ah)
+		x0 := float64(artLeft) + (float64(artRight-artLeft)-aw*scale)/2
+		y0 := float64(top) + (float64(bottom-top)-ah*scale)/2
 		op := &e.DrawImageOptions{}
 		op.GeoM.Scale(scale, scale)
-		op.GeoM.Translate(float64(left)+(float64(g.w-left)-aw*scale)/2, float64(top)+(float64(bottom-top)-ah*scale)/2)
+		op.GeoM.Translate(x0, y0)
 		s.DrawImage(g.tex, op)
+		if g.guide && p.tall() {
+			g.drawSafeZones(s, float32(x0), float32(y0), float32(aw*scale), float32(ah*scale))
+		}
 	}
 	if g.full {
 		now := time.Now()
@@ -402,6 +421,13 @@ func (g *player) Draw(s *e.Image) {
 		theme = "[Theme IDE]"
 	}
 	label(540, 24, theme, accent)
+	if g.tex != nil && pieces[g.id].tall() && g.guideLabelFits() {
+		guide := "[Safe zone G]"
+		if g.guide {
+			guide = "[Safe zone on]"
+		}
+		label(650, 24, guide, accent)
+	}
 	if g.nav {
 		g.drawLibrary(s)
 	}
@@ -410,25 +436,45 @@ func (g *player) Draw(s *e.Image) {
 		return
 	}
 	g.drawTimeline(s)
-	split := g.split()
-	vector.DrawFilledRect(s, float32(left), float32(split), float32(g.w-left), 30, palette.panel, false)
-	vector.DrawFilledRect(s, float32(left), float32(split-2), float32(g.w-left), 2, palette.divider, false)
-	vector.DrawFilledRect(s, float32((g.w+left)/2-17), float32(split-3), 34, 4, ink, false)
+	sx, split := g.sourceOrigin()
+	vector.DrawFilledRect(s, float32(sx), float32(split), float32(g.w-sx), 30, palette.panel, false)
+	if g.sideBySide() {
+		vector.DrawFilledRect(s, float32(sx-2), 36, 2, float32(g.h-36), palette.divider, false)
+		vector.DrawFilledRect(s, float32(sx-3), float32((g.h+36)/2-17), 4, 34, ink, false)
+	} else {
+		vector.DrawFilledRect(s, float32(sx), float32(split-2), float32(g.w-sx), 2, palette.divider, false)
+		vector.DrawFilledRect(s, float32((g.w+sx)/2-17), float32(split-3), 34, 4, ink, false)
+	}
 	if len(g.lines) == 0 {
-		label(left+10, split+21, "No source included", ink)
+		label(sx+10, split+21, "No source included", ink)
 		return
 	}
-	label(left+8, split+21, "[File >]", accent)
+	label(sx+8, split+21, "[File >]", accent)
 	if len(pieces[g.id].markers) > 0 {
 		v := "[Follow off]"
 		if g.follow {
 			v = "[Follow on]"
 		}
-		label(left+100, split+21, v, accent)
+		label(sx+100, split+21, v, accent)
 	}
-	label(left+229, split+21, pieces[g.id].sources[g.file], ink)
+	label(sx+229, split+21, pieces[g.id].sources[g.file], ink)
 	g.drawListing(s)
 }
+
+// guideLabelFits reports whether the window is wide enough for the
+// "[Safe zone on]" button. In narrower windows the G key still works.
+func (g *player) guideLabelFits() bool { return 650+len("[Safe zone on]")*9 <= g.w }
+
+// toggleGuide shows or hides the safe-zone guide. It only draws over
+// vertical works, where short-form video apps place their own controls.
+func (g *player) toggleGuide() {
+	if g.tex == nil || !pieces[g.id].tall() {
+		g.showError("The safe-zone guide is for vertical works.")
+		return
+	}
+	g.guide = !g.guide
+}
+
 func (g *player) Layout(w, h int) (int, int) {
 	g.w, g.h = max(640, w), max(420, h)
 	return g.w, g.h

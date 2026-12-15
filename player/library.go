@@ -51,15 +51,24 @@ func (g *player) moveWork(delta int) {
 	if len(pieces) == 0 || len(pieces) == 1 && g.tex != nil {
 		return
 	}
+	// Step through works in library order, so the Vertical group comes
+	// after the landscape works.
+	order := g.order()
 	if g.tex == nil {
 		i := 0
 		if delta < 0 {
-			i = len(pieces) - 1
+			i = len(order) - 1
 		}
-		g.selectPiece(i)
+		g.selectPiece(order[i])
 		return
 	}
-	g.selectPiece((g.id + delta + len(pieces)) % len(pieces))
+	at := 0
+	for i, id := range order {
+		if id == g.id {
+			at = i
+		}
+	}
+	g.selectPiece(order[(at+delta+len(order))%len(order)])
 }
 
 func (g *player) emptyMessage() string {
