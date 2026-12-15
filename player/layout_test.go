@@ -17,8 +17,12 @@ import (
 	"golang.org/x/image/font/opentype"
 )
 
-// Every package already in the repository is landscape, and must keep the
-// original stacked layout with exactly the old positions.
+// Works in the repository made vertical on purpose. Every other package is
+// landscape and must keep the original stacked layout.
+var verticalWorks = map[string]bool{"kelp-light.rwl": true}
+
+// Landscape packages keep exactly the old positions and their old order at
+// the top of the library; the vertical works open side by side after them.
 func TestExistingWorksKeepTheirLayout(t *testing.T) {
 	withLibrary(t)
 	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
@@ -41,12 +45,21 @@ func TestExistingWorksKeepTheirLayout(t *testing.T) {
 		t.Fatal(err, len(pieces))
 	}
 	tex := e.NewImage(9, 18)
+	var landscape, vertical []int
 	for i, p := range pieces {
+		g := player{view: view{w: 1180, h: 860, nav: true}}
+		g.id, g.tex = i, tex
+		if verticalWorks[filepath.Base(p.path)] {
+			if !p.tall() || !g.sideBySide() {
+				t.Fatalf("%s should open side by side as a vertical work", p.path)
+			}
+			vertical = append(vertical, i)
+			continue
+		}
 		if p.tall() {
 			t.Fatalf("%s is unexpectedly vertical", p.path)
 		}
-		g := player{view: view{w: 1180, h: 860, nav: true}}
-		g.id, g.tex = i, tex
+		landscape = append(landscape, i)
 		left, split := g.left(), g.split()
 		if g.sideBySide() || g.timeline() != (timeline{left + 168, g.w - 14, split - 22}) {
 			t.Fatalf("%s: timeline moved", p.path)
@@ -58,10 +71,14 @@ func TestExistingWorksKeepTheirLayout(t *testing.T) {
 			t.Fatalf("%s: art area moved", p.path)
 		}
 	}
+	if len(vertical) != len(verticalWorks) {
+		t.Fatalf("found %d of the %d vertical works", len(vertical), len(verticalWorks))
+	}
 	order := (&player{}).order()
-	for i, id := range order {
-		if id != i {
-			t.Fatal("library order changed", order)
+	want := append(landscape, vertical...)
+	for i := range order {
+		if order[i] != want[i] {
+			t.Fatal("library order changed", order, want)
 		}
 	}
 }
