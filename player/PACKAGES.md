@@ -140,7 +140,7 @@ The player can write a work's frames as PNG images, sized for video, and its sou
 ./lab-player -export ../my-piece/my-piece.rwl my-piece-frames
 ```
 
-Vertical works export at 1080 × 1920 and landscape works at 1920 × 1080. Add `-size 1080x1920` to choose a size. The work keeps its shape and is centred on its own background color. Export opens no window and plays no sound. It creates the folder if needed and writes `frame-0000.png` onwards, `audio.wav` for works with sound and, last, `export.txt`. Files with those names are replaced. `export.txt` holds the command that joins the frames into a video with [ffmpeg](https://ffmpeg.org/), which you install and run yourself; the player never runs it. For example:
+Vertical works export at 1080 × 1920 and landscape works at 1920 × 1080. Add `-size 1080x1920` to choose a size. The work keeps its shape and is centred on its own background color. Export opens no window and plays no sound. It creates the folder if needed and writes `frame-0000.png` onwards, `audio.wav` for works with sound and, last, `export.txt`. It first removes any `frame-NNNN.png`, `audio.wav` and `export.txt` an earlier export left there, so old frames never end up in the video. Other files in the folder are left alone. `export.txt` holds the command that joins the frames into a video with [ffmpeg](https://ffmpeg.org/), which you install and run yourself; the player never runs it. For example:
 
 ```sh
 ffmpeg -framerate 30 -i frame-%04d.png -i audio.wav -r 30 -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -b:a 192k -shortest video.mp4

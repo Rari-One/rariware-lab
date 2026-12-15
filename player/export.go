@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 
 	"golang.org/x/image/draw"
@@ -80,6 +81,9 @@ func exportWork(face font.Face, path, dir string, w, h int) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
+	if err := clearExport(dir); err != nil {
+		return "", err
+	}
 	// Build every glyph mask first, one at a time: the font face is not
 	// safe to share between goroutines, but the finished masks are.
 	g := player{face: face, masks: map[rune]*image.Alpha{}}
@@ -126,6 +130,30 @@ func exportWork(face font.Face, path, dir string, w, h int) (string, error) {
 		return "", err
 	}
 	return report, nil
+}
+
+// clearExport removes what an earlier export left in dir, so a shorter
+// work exported into the same folder cannot pick up stale frames. It
+// deletes only regular files named exactly like export output:
+// frame-NNNN.png (four digits), audio.wav and export.txt. Anything else in
+// the folder is left alone.
+func clearExport(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		frame := len(name) == len("frame-0000.png") && strings.HasPrefix(name, "frame-") &&
+			strings.HasSuffix(name, ".png") && strings.Trim(name[6:10], "0123456789") == ""
+		if !entry.Type().IsRegular() || !(frame || name == "audio.wav" || name == "export.txt") {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // exportFrames renders every workers-th frame, starting at frame first,

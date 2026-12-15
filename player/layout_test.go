@@ -97,11 +97,84 @@ func TestVerticalLayout(t *testing.T) {
 		t.Fatal("art view uses the whole window")
 	}
 	g.full = false
-	// A cramped window still gives the timeline a usable bar.
+	// A window too narrow for both columns falls back to the stacked
+	// layout, so the timeline never runs into the source pane.
 	g.Layout(640, 420)
 	g.resizeLibrary(280)
-	if bar := g.timeline(); bar.right-bar.left < 40 {
+	if g.sideBySide() {
+		t.Fatal("640 px with a 280 px library must stack")
+	}
+	if bar := g.timeline(); bar.right-bar.left < 40 || bar.right > g.w {
 		t.Fatal("cramped timeline", bar)
+	}
+	// Every width from the minimum up keeps the timeline inside the art column.
+	for w := 640; w <= 1600; w += 10 {
+		for _, lib := range []int{0, 128, 280, 600} {
+			g.Layout(w, 420)
+			g.nav = lib > 0
+			if lib > 0 {
+				g.resizeLibrary(lib)
+			}
+			bar := g.timeline()
+			if bar.right-bar.left < 40 {
+				t.Fatal("short timeline", w, lib, bar)
+			}
+			if g.sideBySide() {
+				if sx, _ := g.sourceOrigin(); bar.right > sx {
+					t.Fatal("timeline overlaps source", w, lib, bar, sx)
+				}
+			}
+		}
+	}
+}
+
+func TestGuideLabelFits(t *testing.T) {
+	g := player{}
+	g.Layout(640, 420)
+	if g.guideLabelFits() {
+		t.Fatal("label must hide at 640 px")
+	}
+	g.Layout(1180, 860)
+	if !g.guideLabelFits() {
+		t.Fatal("label must show at 1180 px")
+	}
+}
+
+// With a vertical work first in the folder, the library must still draw
+// every card that is on screen, in display order.
+func TestLibraryDrawsAllCardsWithVerticalFirst(t *testing.T) {
+	withLibrary(t)
+	pieces = []piece{{name: "Tall", w: 63, h: 56}}
+	for i := 0; i < 20; i++ {
+		pieces = append(pieces, piece{name: "Wide", w: 120, h: 44})
+	}
+	g := player{view: view{nav: true}}
+	g.Layout(1180, 420)
+	g.layoutCards()
+	order := g.order()
+	if order[len(order)-1] != 0 {
+		t.Fatal("vertical work should be last", order)
+	}
+	for _, offset := range []int{0, 200, g.cardHeight} {
+		g.offset = offset
+		g.layoutCards()
+		got := g.visibleCards()
+		var want []int
+		for _, i := range order {
+			c := g.cards[i]
+			y := cardsTop + c.top - g.offset
+			if y < g.h && y+c.height > cardsTop {
+				want = append(want, i)
+			}
+		}
+		if len(got) == 0 || len(got) != len(want) {
+			t.Fatal("offset", g.offset, "got", got, "want", want)
+		}
+		for k := range got {
+			if got[k] != want[k] {
+				t.Fatal("offset", g.offset, "got", got, "want", want)
+			}
+		}
 	}
 }
 
@@ -215,6 +288,24 @@ func TestExportWork(t *testing.T) {
 	}
 	if note, err := os.ReadFile(filepath.Join(out, "export.txt")); err != nil || !strings.Contains(string(note), "ffmpeg -framerate 30") {
 		t.Fatal("export.txt", err)
+	}
+	// A second export into the same folder removes stale frames from a
+	// longer earlier export, and leaves unrelated files alone.
+	for _, name := range []string{"frame-0099.png", "keep.txt", "frame-notes.png"} {
+		if err := os.WriteFile(filepath.Join(out, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code := exportCommand(testFace(t), []string{path, out}, &stdout, &stderr); code != 0 {
+		t.Fatal(code, stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(out, "frame-0099.png")); !os.IsNotExist(err) {
+		t.Fatal("stale frame survived")
+	}
+	for _, name := range []string{"keep.txt", "frame-notes.png", "frame-0002.png", "export.txt"} {
+		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
+			t.Fatal(name, err)
+		}
 	}
 	if code := exportCommand(testFace(t), []string{path}, &stdout, &stderr); code != 2 {
 		t.Fatal("missing folder must be refused")

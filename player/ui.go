@@ -202,7 +202,7 @@ func (g *player) Update() error {
 	if key(e.KeyT) || !g.full && click && y < 36 && x >= 540 && x < 640 {
 		g.ide = !g.ide
 	}
-	if key(e.KeyG) || !g.full && click && y < 36 && x >= 650 && x < 800 && g.tex != nil && pieces[g.id].tall() {
+	if key(e.KeyG) || !g.full && click && y < 36 && x >= 650 && x < 800 && g.guideLabelFits() && g.tex != nil && pieces[g.id].tall() {
 		g.toggleGuide()
 	}
 	if g.resizingNav {
@@ -421,7 +421,7 @@ func (g *player) Draw(s *e.Image) {
 		theme = "[Theme IDE]"
 	}
 	label(540, 24, theme, accent)
-	if g.tex != nil && pieces[g.id].tall() {
+	if g.tex != nil && pieces[g.id].tall() && g.guideLabelFits() {
 		guide := "[Safe zone G]"
 		if g.guide {
 			guide = "[Safe zone on]"
@@ -460,6 +460,10 @@ func (g *player) Draw(s *e.Image) {
 	label(sx+229, split+21, pieces[g.id].sources[g.file], ink)
 	g.drawListing(s)
 }
+
+// guideLabelFits reports whether the window is wide enough for the
+// "[Safe zone on]" button. In narrower windows the G key still works.
+func (g *player) guideLabelFits() bool { return 650+len("[Safe zone on]")*9 <= g.w }
 
 // toggleGuide shows or hides the safe-zone guide. It only draws over
 // vertical works, where short-form video apps place their own controls.

@@ -106,6 +106,24 @@ func (g *player) libraryInput(x, y int, click bool, wheel float64) {
 	}
 }
 
+// visibleCards lists the cards that fall inside the library viewport, in
+// the order they are shown. Cards are stored by piece number, which is not
+// the display order once a Vertical group exists, so walk g.order().
+func (g *player) visibleCards() []int {
+	var out []int
+	for _, i := range g.order() {
+		c := g.cards[i]
+		y := cardsTop + c.top - g.offset
+		if y >= g.h {
+			break
+		}
+		if y+c.height > cardsTop {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
 func (g *player) drawLibrary(s *e.Image) {
 	g.layoutCards()
 	p := g.colors()
@@ -132,14 +150,9 @@ func (g *player) drawLibrary(s *e.Image) {
 	if g.groupTop >= 0 {
 		text.Draw(list, "VERTICAL", g.face, 12, cardsTop+g.groupTop-g.offset+20, p.ink)
 	}
-	for i, c := range g.cards {
+	for _, i := range g.visibleCards() {
+		c := g.cards[i]
 		y := cardsTop + c.top - g.offset
-		if y >= g.h {
-			break
-		}
-		if y+c.height <= cardsTop {
-			continue
-		}
 		bg, fg := p.panel, p.ink
 		active := i == g.id && g.tex != nil
 		if active {

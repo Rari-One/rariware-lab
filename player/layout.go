@@ -17,8 +17,15 @@ import (
 // needed, so every existing package keeps its layout.
 func (p piece) tall() bool { return p.h*18 > p.w*9 }
 
+// minArt and minSource are the narrowest artwork column and source pane
+// the side-by-side layout allows. The artwork column must hold the clock
+// (168 px) and a usable timeline. A window too narrow for both falls back
+// to the stacked layout, which works at any width.
+const minArt, minSource = 240, 320
+
 func (g *player) sideBySide() bool {
-	return !g.full && g.tex != nil && g.id < len(pieces) && pieces[g.id].tall()
+	return !g.full && g.tex != nil && g.id < len(pieces) && pieces[g.id].tall() &&
+		g.w-g.left() >= minArt+minSource
 }
 
 // vsplit is the x position of the divider between a vertical artwork and
@@ -26,10 +33,7 @@ func (g *player) sideBySide() bool {
 // fill the window height; dragging the divider overrides that.
 func (g *player) vsplit() int {
 	left := g.left()
-	lo, hi := left+240, g.w-320
-	if hi < lo {
-		return (left + g.w) / 2
-	}
+	lo, hi := left+minArt, g.w-minSource
 	if g.vratio > 0 {
 		return max(lo, min(hi, left+int(g.vratio*float64(g.w-left))))
 	}
