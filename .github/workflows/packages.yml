@@ -54,12 +54,19 @@ jobs:
         with:
           go-version-file: player/go.mod
           cache-dependency-path: player/go.sum
-      - name: Run the player's loader on every package
+      - name: Vet the player
+        working-directory: player
+        env:
+          CGO_ENABLED: "0"
+        run: go vet .
+      # Runs every player test: the loader on every package (including the ones
+      # built above), plus layout, library, safe-zone and export tests.
+      - name: Run the player's tests
         working-directory: player
         env:
           CGO_ENABLED: "0"
           RWL_DIR: ../dist
-        run: go test -run TestRepositoryPackages .
+        run: go test .
 
   commit:
     name: Commit the requested package
