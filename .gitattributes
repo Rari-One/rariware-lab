@@ -40,3 +40,5 @@ doppler/*.py -text diff
 doppler/*.rwl binary
 kingfisher/*.py -text diff
 kingfisher/*.rwl binary
+heron-at-dawn/*.py -text diff
+heron-at-dawn/*.rwl binary
