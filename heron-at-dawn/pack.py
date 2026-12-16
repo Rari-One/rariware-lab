@@ -3,7 +3,7 @@
     python pack.py                 # writes heron-at-dawn.rwl in this folder
     python pack.py out.rwl         # or anywhere you like
 
-Standard library only. Writes only the .rwl file, with fixed timestamps,
+Standard library only. Reads the repository LICENSE and writes only the .rwl file, with fixed timestamps,
 so running it twice gives the same bytes.
 """
 import json
@@ -73,6 +73,7 @@ def main():
         add(archive, "audio.pcm", audio)
         for f in SOURCES:
             add(archive, "source/" + f, (HERE / f).read_bytes())
+        add(archive, "LICENSE.txt", (HERE.parent / "LICENSE").read_bytes())
     print("%s: %d frames at %d fps, %.1f s" % (out, dawn.FRAMES, dawn.FPS, dawn.LOOP))
 
 

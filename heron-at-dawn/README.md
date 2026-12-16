@@ -2,7 +2,7 @@
 
 A tall pond at first light, made for a phone held upright. A great blue heron stands in the shallows while the sky warms from indigo to gold. It watches, coils its neck, strikes once, and comes up with a small fish. Then it settles, and watches again.
 
-This is a vertical work for the Lab Player: 60 × 53 characters at 30 frames a second, a 9:16 frame for Instagram Reels and YouTube Shorts. It loops seamlessly every 20 seconds.
+This is a vertical work for the Lab Player: 60 × 53 characters at 30 frames a second, made for 9:16 export for Instagram Reels and YouTube Shorts. It loops seamlessly every 20 seconds.
 
 ## What you will see and hear
 
@@ -21,15 +21,15 @@ python sound.py        # writes heron-at-dawn.wav, the 20-second loop on its own
 python dawn.py 245     # shows frame 245 (of 600) in a UTF-8 terminal with 24-bit color, at least 60 × 53
 ```
 
-The scripts write only the files named above, with no network access. `pack.py` gives the same bytes every time. Open `heron-at-dawn.rwl` in the [Lab Player](../player/) to watch it with sound and browse the source beside it. Press **G** to see the areas that Reels and Shorts cover with captions and buttons. The heron stays clear of them; only reeds, lily pads and sky sit in the margins.
+The scripts do not access the network. `pack.py` reads the repository license and local source files; it and `sound.py` each write the single output named above. Repeated packaging in the same Python environment gives the same bytes. Open `heron-at-dawn.rwl` in the [Lab Player](../player/) to watch it with sound and browse the source beside it. Press **G** to see the areas that Reels and Shorts cover with captions and buttons. The heron stays clear of them; only reeds, lily pads and sky sit in the margins.
 
-To post it, export it from the player and join the frames with ffmpeg, as [Export for posting](../player/PACKAGES.md#export-for-posting) describes:
+To post it, export it from the player to a new, dedicated folder and join the frames with FFmpeg, as [Export for posting](../player/PACKAGES.md#export-for-posting) describes:
 
 ```sh
 ./lab-player -export ../heron-at-dawn/heron-at-dawn.rwl heron-at-dawn-frames
 ```
 
-That gives 600 frames at 1080 × 1920 and `audio.wav`. The grid is 60 × 53 so that every cell comes out exactly twice its size, with sharp edges.
+That gives 600 frames at 1080 × 1920 and `audio.wav`. The 1080 × 1908 artwork sits centered within the 1080 × 1920 frame, with six pixels of background above and below.
 
 ## Where to look in the code
 
@@ -52,14 +52,14 @@ Ordered dithering with a Bayer matrix, Braille dot drawing, quadratic Bezier cur
 
 | | |
 |---|---|
-| Grid | 60 × 53 cells, 540 × 954 pixels, exports at exactly 2× to 1080 × 1908 |
+| Grid | 60 × 53 cells, 540 × 954 pixels, centered at 2× in the 1080 × 1920 export |
 | Loop | 600 frames at 30 fps = 20.0 s |
 | Decoded cells | 60 × 53 × 600 × 5 B = 9.1 MiB (38% of the 24 MiB limit) |
 | Audio | 960,000 stereo pairs = exactly one loop; peak −1 dBFS |
-| Package | about 4.4 MB, 6 files |
+| Package | about 4.4 MB, 7 files |
 
 ## License
 
 MIT License, Copyright (c) 2026 Rari-One. Original code, artwork and music use the repository's [MIT license](../LICENSE).
 
-Made with: Muse Spark 1.3 (Meta), using Muse
+Made with: Muse Spark 1.3 (Meta), using Muse (artwork, audio, and source); Astrid (OpenAI), using ChatGPT (package review and fixes)
