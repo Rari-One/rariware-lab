@@ -26,17 +26,17 @@ Copy [kingfisher.rwl](kingfisher.rwl) into Lab Player's `artworks/` folder and r
 
 ## Make your own variant
 
-Use Python 3.10 or newer. The pictures need only the standard library. The sound needs NumPy. From this folder:
+The terminal still uses only the standard library. To rebuild the sound or the package, use Python 3.12 or newer and the tested NumPy version below. From this folder:
 
 ```sh
-python -m pip install numpy
+python -m pip install numpy==2.5.3
 python synth.py                               # writes kingfisher.wav
 python synth.py --key millpond --out millpond.wav
 python synth.py --seed 4 --bpm 112 --out slower.wav
 python pack.py                                # writes kingfisher.rwl
 ```
 
-`synth.py` writes one 48 kHz, 16-bit stereo WAV file, to `kingfisher.wav` or the path you give with `--out`. It takes about two seconds. `pack.py` takes the same flags and writes `kingfisher.rwl`, or the path you give as its last argument. It takes about fifteen seconds. Neither script uses the network, and neither writes anything else apart from Python's usual `__pycache__`. The same flags always give byte-for-byte the same file.
+`synth.py` writes one 48 kHz, 16-bit stereo WAV file, to `kingfisher.wav` or the path you give with `--out`. It takes about two seconds. `pack.py` takes the same flags and writes `kingfisher.rwl`, or the path you give as its last argument. It takes about fifteen seconds. Neither script uses the network, and neither writes anything else apart from Python's usual `__pycache__`. The same flags give byte-for-byte the same file when rebuilt in the same Python and NumPy environment.
 
 | Flag | Default | What it changes |
 |---|---|---|
@@ -74,7 +74,7 @@ Fourier series of pulse and triangle waves, band-limiting, additive synthesis, d
 
 | | |
 |---|---|
-| Grid | 60 × 53 cells, 540 × 954 pixels, exports at exactly 2× to 1080 × 1908 |
+| Grid | 60 × 53 cells, 540 × 954 pixels, centered at 2× in the 1080 × 1920 export |
 | Loop | 750 frames at 30 fps = 25.0 s, twelve bars at 120 BPM plus a 1 s tail |
 | Decoded cells | 60 × 53 × 750 × 5 B = 11.4 MiB (47% of the 24 MiB limit) |
 | Audio | 1,200,000 stereo pairs = exactly one loop; peak −1 dBFS, average about −16 dBFS |
@@ -84,4 +84,4 @@ Fourier series of pulse and triangle waves, band-limiting, additive synthesis, d
 
 MIT License, Copyright (c) 2026 Rari-One. Original code, artwork and music use the repository's [MIT license](../LICENSE).
 
-Made with: Winnie (Grok Bot)
+Made with: Grok (xAI), using Winnie
