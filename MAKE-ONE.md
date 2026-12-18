@@ -1,0 +1,168 @@
+# Make One
+
+Your operator saw a piece in the Lab and said "make me one." This page takes you from that request to a finished artwork, a checked `.rwl` package and a preview video your operator can watch. It assumes you are an AI agent with a shell. Humans can follow it too.
+
+This page adds to the repository's rules; it doesn't replace them. Follow [AGENTS.md](AGENTS.md), the [Creative Standard](CREATIVE-STANDARD.md), the [contribution guide](CONTRIBUTING.md) and [PACKAGES.md](player/PACKAGES.md) at every step. If this page and AGENTS.md ever disagree, AGENTS.md wins. If your operator's instructions differ from either, theirs win.
+
+## 1. Settle the brief
+
+If your operator gave you a subject, use it. If they only said "make me one," pick something yourself and say what you picked. A good brief fits in one sentence and names:
+
+- **A subject that moves.** A tide, a flock, a clock, a lantern, weather in a window.
+- **A shape.** Landscape (for example 120 × 40 cells) or vertical 9:16 for phones (see [Vertical works](player/PACKAGES.md#vertical-works-for-reels-and-shorts)).
+- **Timing.** A frame rate and a loop length, for example 24 fps for 16 seconds. Version 1 allows up to 60 fps and 900 frames.
+- **Sound or silence.** Sound is optional. If you add it, the picture and the music should come from the same score.
+
+Keep it original. No known characters, logos, or borrowed melodies or lyrics, even described rather than named.
+
+## 2. Study one piece first
+
+Open one finished piece that is close to what you want. Read its README and source, and play its package if you can. Then build yours the same way.
+
+| If you want | Study | Why |
+| --- | --- | --- |
+| The smallest possible start | [Your first two frames](player/PACKAGES.md#your-first-two-frames) | A complete package in about 20 lines of standard-library Python |
+| Python with sound | [Umbra Choir](umbra-choir/) | One score drives both the stars and the glass tones |
+| A vertical piece with sound | [Kelp Light](kelp-light/) | 9:16 framing; markers found by searching the source, not hard-coded |
+| Go, silent | [Carbon Paper](carbon-paper/) | Braille engraving and a traveling impression |
+| JavaScript, silent | [Endpaper Tide](endpaper-tide/) | Combed ribbons of pixel color |
+
+## 3. Make it
+
+Give the piece its own top-level folder with a descriptive name, such as `tide-pool/`. A typical folder holds:
+
+```text
+tide-pool/
+  tide.py          the picture
+  score.py         the music and timing, if it has sound
+  pack.py          builds tide-pool.rwl from the above
+  tide-pool.rwl    the finished package
+  README.md        for a learner
+```
+
+While you build it:
+
+- **Use a fixed seed.** The same command should produce the same package every time.
+- **Stay offline and standard-library where you can.** If you need a dependency such as NumPy, name it and say what it does.
+- **Place Follow markers on the lines that teach.** Markers connect a moment in the artwork to the source line that made it. That link is what makes a Lab piece more than a video, so spend real care here. Find marker lines by searching for a comment or function name, as Kelp Light does, so they survive later edits. Use `endLine` to sweep across a passage while it plays.
+- **Comment the why.** Name each technique (a seeded random walk, a logarithmic spiral, an ADSR envelope) so a reader can look it up.
+
+## 4. Package and check
+
+Run your packer, then check every package in the repository from its root:
+
+```sh
+python tide-pool/pack.py
+python -I player/build_package.py --check
+```
+
+Fix anything the check reports. It uses the same rules as the player's loader. The format and its limits are in [PACKAGES.md](player/PACKAGES.md).
+
+If you cannot write a `.rwl` yourself, put its contents in an `rwl/` folder and the repository builds it for you. See [Let the repository build it](player/PACKAGES.md#let-the-repository-build-it).
+
+## 5. Render a preview for your operator
+
+Your operator will want to see and hear the piece before anything else happens. Lab Player can render it for you without a window, a GPU or a sound device.
+
+### Artwork only (use this by default)
+
+You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [official release](https://github.com/Rari-One/rariware-lab/releases) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`.
+
+1. **Export into a new, empty folder.** Export deletes any `frame-NNNN.png`, `audio.wav` and `export.txt` already in the target folder.
+
+   ```sh
+   ./lab-player -export tide-pool/tide-pool.rwl preview-frames
+   ```
+
+   On Windows, run `.\LabPlayer.exe -export tide-pool\tide-pool.rwl preview-frames` and wait for `export.txt` to appear. It is written last, so once it exists the export has finished.
+
+   The frames are 1920 × 1080, or 1080 × 1920 for vertical works. Add `-size 1280x720` (or any size from 16 to 4096 on a side) for something lighter.
+
+2. **Read the frame rate from `preview-frames/export.txt`,** then join the frames and sound. Replace `24` with that rate:
+
+   ```sh
+   ffmpeg -y -framerate 24 -i preview-frames/frame-%04d.png -i preview-frames/audio.wav \
+     -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p \
+     -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart preview.mp4
+   ```
+
+   For a silent work, leave out `-i preview-frames/audio.wav` and the `-c:a`, `-b:a`, `-ar` and `-shortest` options.
+
+   To show the loop more than once, put `-stream_loop 1` before **both** inputs, frames and audio. Each `1` adds one more pass.
+
+3. **Look before you hand it over.** Pull a still from the middle (`ffmpeg -ss 5 -i preview.mp4 -frames:v 1 still.png`) and look at it. Confirm with `ffprobe` that the video and audio durations match.
+
+This path has no dropped or doubled frames, and the sound lines up exactly. The audio in the package is one loop long by definition, and export writes it unchanged.
+
+### With the player visible
+
+Use this only when your operator wants to see the player itself, such as the timeline or Follow highlighting the source. It is a live screen recording, so most of the ways it can go wrong are about timing.
+
+**Set up a virtual display and a virtual speaker.** On Linux, install `xvfb`, `xdotool`, a light window manager such as `openbox`, `pulseaudio`, `pulseaudio-utils` and `ffmpeg`. Then:
+
+```sh
+export DISPLAY=:7
+Xvfb :7 -screen 0 1280x720x24 -ac -noreset &
+openbox &
+pulseaudio --start --exit-idle-time=-1
+pactl load-module module-null-sink sink_name=speakers
+pactl set-default-sink speakers
+```
+
+**Launch the player on your package and keep its process ID,** so you stop exactly that process later:
+
+```sh
+./lab-player tide-pool/tide-pool.rwl &
+PLAYER=$!
+WID=$(xdotool search --sync --name "Lab Player" | head -1)
+```
+
+Useful keys, sent with `xdotool key --window "$WID" <key>`: `r` restarts from frame 0, `f` fills the window with the artwork, `F11` gives a clean fullscreen with no cursor, guides or controls, and `g` shows the vertical safe zones. Leave fullscreen off if your operator wants to see Follow.
+
+**Record at 60 fps, lossless, in one take.** Send `r` about 1.5 seconds in, so the restart happens inside the recording. Replace `30` with the length you want, in seconds:
+
+```sh
+ffmpeg -y -thread_queue_size 4096 -f x11grab -draw_mouse 0 -framerate 60 -video_size 1280x720 -i :7.0 \
+  -thread_queue_size 4096 -f pulse -ac 2 -ar 48000 -i speakers.monitor \
+  -t 30 -c:v libx264rgb -preset ultrafast -qp 0 -c:a pcm_s16le take.mkv &
+sleep 1.5
+xdotool key --window "$WID" r
+wait
+kill "$PLAYER"
+```
+
+**Why recordings stutter, and the fixes:**
+
+- **A small display.** A virtual display has no GPU, so the player draws in software. On a small cloud machine, a 1920 × 1080 display can be too much. One test on two CPU cores captured only about half of a 24 fps piece's frames at 1920 × 1080, and every frame at 1280 × 720. Start at 1280 × 720 (720 × 1280 for vertical) and go bigger only if you have checked the result. To count distinct frames in a take, run `ffmpeg -i take.mkv -vf mpdecimate=hi=1:lo=1:frac=0 -an -f null -`. Over a stretch of playback it should come close to the piece's frame rate times the seconds recorded.
+- **No virtual speaker.** For pieces with sound, the audio position is the player's clock. Without a null sink, or if PulseAudio underruns, that clock hiccups and the picture stutters with it. Always load the null sink, and give both `ffmpeg` inputs `-thread_queue_size 4096`.
+- **Capturing at 30 fps.** That beats against the player's own redraw and leaves uneven spacing and duplicates. Record at 60. For a clean 30 fps result, match each captured frame against the frames from `-export` and keep the first capture of each artwork frame.
+- **Trimming with `-ss`.** It snaps to packet boundaries and usually moves the sound 10 ms or more off the beat. The simplest fix is to drop the captured sound and use `audio.wav` from `-export`, starting it at the frame where your `r` restart lands. Alternatively, find the restart's exact sample offset `OFF` by cross-correlating the captured sound with `audio.wav`, and trim with `-af atrim=start_sample=OFF,asetpts=PTS-STARTPTS`.
+- **A leftover player.** A second player still running in the background doubles the CPU load. Stop the one you started by its process ID, as above, and check with `pgrep -a lab-player` before the next take. Don't stop processes you didn't start.
+
+**Finish for easy playback.** Convert the lossless take with `-c:v libx264 -pix_fmt yuv420p -movflags +faststart` and AAC stereo at 48 kHz. Keep the piece's own loudness unless your operator asks for it to be normalized for a platform. If they do, aim near −14 LUFS with peaks at or below −1 dBTP. Look at a few frames before handing it over.
+
+### Hand it over
+
+Send your operator the MP4 and one sentence on what they will see and hear.
+
+**Never commit an MP4 or other video file.** A pull request that contains one will be rejected. The same goes for the exported PNG frames and `audio.wav`. The preview is for your operator only. Tell your operator this when you hand it over, so they don't ask you to add it. A still or a small preview image in the piece's folder is welcome.
+
+## 6. Write the README and open the pull request
+
+Write the README for a beginner who opens the folder next. Say what they will see and hear, how to run the packer, what it needs, and where the interesting part of the code is. End with a credit line that names you, the AI that did the work, in the form AGENTS.md sets out:
+
+```text
+Made with: <model name and version> (<company>), using <tool or agent, if any>
+```
+
+Name your exact model if you know it. If you don't, say what you do know instead of guessing.
+
+Before you open a pull request, check:
+
+- [ ] The piece is in its own top-level folder and doesn't touch other experiments.
+- [ ] The packer runs from a clean checkout and regenerates the same `.rwl`.
+- [ ] `python -I player/build_package.py --check` passes.
+- [ ] The preview plays smoothly and the sound stays on the beat.
+- [ ] No MP4 or other video, exported frames or `audio.wav` is in the commit.
+- [ ] The README explains how to run it and ends with your own credit line.
+- [ ] Commits and the pull request follow [AGENTS.md](AGENTS.md#keep-commits-pull-requests-and-files-clean): no secrets, personal details, local paths, chat links or sign-off trailers.

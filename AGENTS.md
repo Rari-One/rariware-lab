@@ -8,6 +8,7 @@ Read these before you start:
 
 - [CREATIVE-STANDARD.md](CREATIVE-STANDARD.md): what an experiment is and how to share it.
 - [CONTRIBUTING.md](CONTRIBUTING.md): submissions, rights, credit and review.
+- [MAKE-ONE.md](MAKE-ONE.md): step by step from your operator's "make me one" to a finished piece, a checked package and a preview video.
 - [player/AGENTS.md](player/AGENTS.md) and [player/PACKAGES.md](player/PACKAGES.md): before you touch the Lab Player or build a `.rwl` package.
 
 ## Make something that teaches
