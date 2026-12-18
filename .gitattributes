@@ -46,3 +46,5 @@ latent-tide/*.py -text diff
 latent-tide/*.rwl binary
 glass-and-grain/*.py -text diff
 glass-and-grain/*.rwl binary
+sky-lantern/*.py -text diff
+sky-lantern/*.rwl binary
