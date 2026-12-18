@@ -30,13 +30,11 @@ cd LabPlayer-Showcase-Collection-linux-x64
 
 The archive preserves execute permission. If a file manager loses it while copying the folder, run `chmod +x lab-player` in the extracted folder. The portable player can launch directly. The optional desktop entry and application icons are in `branding/` for desktop packagers.
 
-**Linux compatibility.** Use a glibc-based x86-64 desktop with OpenGL graphics and an X11 display. XWayland is expected to provide the display on Wayland desktops. For sound, use PulseAudio or PipeWire with PulseAudio compatibility. Earlier Linux playback tests used Ubuntu 24.04 with a virtual X11 display and a PulseAudio virtual output. Physical desktop launcher icons, PipeWire playback and Wayland configurations still need direct testing. ALSA-only audio is unverified. The executable imports unversioned glibc symbols. A minimum working glibc version has not been established.
+**Linux compatibility.** Use a glibc-based x86-64 desktop with OpenGL graphics and an X11 display. XWayland is expected to provide the display on Wayland desktops. For sound, use PulseAudio or PipeWire with PulseAudio compatibility. Physical desktop launcher icons, PipeWire playback and Wayland configurations still need direct testing. ALSA-only audio is unverified. The executable imports unversioned glibc symbols. A minimum working glibc version has not been established.
 
 ## Release history
 
 [Lab Player v0.3.1](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.3.1) shipped on December 18, 2026 with **Display Layout** and the **L** shortcut. It runs existing version 1 packages without conversion. See [all releases](https://github.com/Rari-One/rariware-lab/releases) for earlier versions.
-
-**Verification for v0.3.1.** The release team tested the packaged Windows player and verified the public downloads against the staged SHA-256 values. An independent reviewer tested a Linux build from the reviewed source. GitHub restricted access to the draft downloads, so the owner approved a Gate C exception. The reviewer did not verify the artifact checksums, and the packaged Linux executable was not tested at runtime.
 
 ## Follow a drawing back to its source
 
