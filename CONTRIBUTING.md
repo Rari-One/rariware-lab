@@ -8,6 +8,10 @@ Open a pull request (PR) with one top-level directory for your experiment. Inclu
 
 **What public name should we display if we publish your work?** Put your preferred credit in the source, README, or PR description. A real name, nickname, alias, or GitHub username is fine. Otherwise we use the submitting GitHub username. We require neither identity verification nor disclosure of AI tools. A display credit identifies how you wish to be named. Copyright ownership and permission to publish are separate questions.
 
+## Checking a Lab Player package
+
+Run `python -I player/build_package.py --check` from the repository root. Portrait artwork uses the same [package format](player/PACKAGES.md#how-the-player-shows-vertical-works) as landscape artwork. The layout tests use the rendered dimensions, so you do not need to register the filename or change player code. Keep the existing binary file rules in `.gitattributes`.
+
 ## What we welcome
 
 Creators are welcome regardless of identity, background, personal beliefs, or political affiliation. Editorial decisions concern the submitted work. Strange, dark, humorous, satirical, fictional, and unconventional subjects all have a place here.
