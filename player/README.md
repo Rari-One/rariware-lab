@@ -4,17 +4,17 @@ Watch a swallow lift off carbon paper, hear a moon cross a galaxy, or open an ex
 
 ## Open the player
 
-Download the archive for your operating system and `SHA256SUMS.txt` from the same [official Lab Player release](https://github.com/Rari-One/rariware-lab/releases). Each archive contains the player and five artworks. The source archives are for building from code.
+Download the [v0.3.1 showcase](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.3.1) for your operating system and its [SHA256SUMS.txt](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.3.1/SHA256SUMS.txt). Each archive contains the player and five artworks. The source archives are for building from code.
 
 ### Windows x64
 
-1. Download `LabPlayer-Showcase-Collection-windows-x64.zip`. In PowerShell, open the download folder and run `Get-FileHash .\LabPlayer-Showcase-Collection-windows-x64.zip -Algorithm SHA256`. Compare the full hash with the Windows entry in `SHA256SUMS.txt`. Continue when they match.
+1. Download the [Windows x64 ZIP](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.3.1/LabPlayer-Showcase-Collection-windows-x64.zip). In PowerShell, open the download folder and run `Get-FileHash .\LabPlayer-Showcase-Collection-windows-x64.zip -Algorithm SHA256`. Compare the full hash with the Windows entry in `SHA256SUMS.txt`. Continue when they match.
 2. In File Explorer, choose **Extract All**. Open the extracted collection folder and double-click **LabPlayer.exe**. Keep the executable and its `artworks/` folder together.
 3. The executable is unsigned. If Windows SmartScreen displays an unfamiliar-publisher warning, **More info** shows the program details. Choose **Run anyway** only if you trust the download.
 
 ### Linux x64
 
-Download `LabPlayer-Showcase-Collection-linux-x64.tar.gz`. From a terminal in the download folder, run:
+Download the [Linux x64 archive](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.3.1/LabPlayer-Showcase-Collection-linux-x64.tar.gz). From a terminal in the download folder, run:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS.txt
@@ -32,6 +32,12 @@ The archive preserves execute permission. If a file manager loses it while copyi
 
 **Linux compatibility.** Use a glibc-based x86-64 desktop with OpenGL graphics and an X11 display. XWayland is expected to provide the display on Wayland desktops. For sound, use PulseAudio or PipeWire with PulseAudio compatibility. Earlier Linux playback tests used Ubuntu 24.04 with a virtual X11 display and a PulseAudio virtual output. Physical desktop launcher icons, PipeWire playback and Wayland configurations still need direct testing. ALSA-only audio is unverified. The executable imports unversioned glibc symbols. A minimum working glibc version has not been established.
 
+## Release history
+
+[Lab Player v0.3.1](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.3.1) shipped on December 18, 2026 with **Display Layout** and the **L** shortcut. It runs existing version 1 packages without conversion. See [all releases](https://github.com/Rari-One/rariware-lab/releases) for earlier versions.
+
+**Verification for v0.3.1.** The release team tested the packaged Windows player and verified the public downloads against the staged SHA-256 values. An independent reviewer tested a Linux build from the reviewed source. GitHub restricted access to the draft downloads, so the owner approved a Gate C exception. The reviewer did not verify the artifact checksums, and the packaged Linux executable was not tested at runtime.
+
 ## Follow a drawing back to its source
 
 Choose **Carbon Paper**. A swallow lifts off a blue impression as a cut travels across the paper. Press **Space** to pause. Click the second tick on the timeline. The picture jumps to frame 8, and **Follow** highlights line 150 of `source/carbon.go`. At 20 frames per second, that frame begins 0.4 seconds into the piece. Press **period** to advance one frame or **comma** to step back.
@@ -41,11 +47,11 @@ Each tick marks a passage the artist chose. Drag the timeline to preview frames 
 ## Find your way around
 
 - Click a title, or press `[` and `]` to move between works. **F** fills the window with the artwork. The exit hint fades as you watch. Move the pointer or use a playback key to reveal it. **F** or **Escape** returns to the regular view. **R** restarts the piece.
-- Drag the library’s right edge to give long titles more room. Drag it to the left edge to hide the library. **Tab** opens or closes it. Drag the divider below the timeline to give the source more room.
+- Drag the library’s right edge to give long titles more room. Drag it to the left edge to hide the library. **Tab** opens or closes it.
 - Open **Controls** for the keyboard shortcuts, timeline gestures and file drop. **F1** also opens it in Art view. **T** switches between the Lab and IDE themes. IDE gives the viewer a black background and changes the source text colors.
 - For pieces with sound, use your system’s sound output and volume controls.
 - Click **Display Layout** (**Layout** in narrow windows) or press **L** to cycle through **Auto**, **Portrait** and **Landscape**. Auto starts each session. It puts source beside tall artwork when there is enough room and below it otherwise, including for square work. Portrait keeps source on the right and narrows the library if needed. Landscape keeps source below. Drag the divider to adjust the space.
-- The layout applies across works until you change it or quit. Switching keeps the picture in proportion and playback running from the same position. Library groups and exported frames follow the artwork’s original dimensions. **G** shades the parts of the frame that short-form video apps cover with their own controls. Vertical works are listed under **Vertical** at the end of the library.
+- The layout applies across works until you change it or quit. Switching keeps the picture in proportion and playback running from the same position. Library groups and exported frames follow the artwork’s original dimensions. On vertical works, **G** shades the parts of the frame that short-form video apps cover with their own controls. Vertical works are listed under **Vertical** at the end of the library.
 
 Compare [Auto with Glass & Grain](screenshots/auto.png), [Portrait with Carbon Paper](screenshots/portrait.png) and [Landscape with Glass & Grain](screenshots/landscape.png). The names describe the arrangement of the panes. The artwork stays upright.
 
@@ -57,7 +63,7 @@ In your screen recorder, select the player, turn off cursor capture and crop any
 
 ## Open another artwork
 
-Drop a local `.rwl` onto the window. The player reads the file where you dropped it from and remembers its path until you quit. If you select that title again, the player reads the same file again. To keep a work in the library across launches, copy it into `artworks/` beside the executable. The player scans that folder in filename order at startup. The showcase contains the five works listed below.
+Drop a local `.rwl` onto the window. The player reads the file where you dropped it from and remembers its path until you quit. If you select that title again, the player reads the same file again. To keep a work in the library across launches, copy it into `artworks/` beside the executable. At startup the library shows wide and square works first, followed by **Vertical**, in filename order within each group. The showcase contains the five works listed below.
 
 You can also open a file from PowerShell. After building from the repository, try this from the `player/` folder:
 
@@ -87,7 +93,7 @@ On Windows, use `.\LabPlayer.exe -export artworks\kelp-light.rwl kelp-frames` an
 
 ## Make your first artwork
 
-Try the [two-frame recipe and package reference](PACKAGES.md), or explore one of the Lab experiments below. Each has its own directory at the repository root with source, a README, and instructions to regenerate its playable package in `player/artworks/`.
+Try the [two-frame recipe and package reference](PACKAGES.md), or explore one of the Lab experiments below. Each has its own directory at the repository root with source, a README, and instructions to regenerate its playable package.
 
 | Piece | Material | Study |
 | --- | --- | --- |
@@ -98,6 +104,8 @@ Try the [two-frame recipe and package reference](PACKAGES.md), or explore one of
 | [Kelp Light](../kelp-light/) | Python, stereo | Vertical kelp forest with musical bubbles |
 
 ## Build and share
+
+From the repository root, run `python -I player/build_package.py --check` to validate the packages. The [Lab Player packages workflow](../.github/workflows/packages.yml) also builds packages from bundles and gallery exports, runs Go vet and tests the loader and display behavior. To include locally generated packages in the loader tests, set `RWL_DIR` to their directory before testing. The layout tests use rendered dimensions, so contributors can add portrait works without editing a filename list.
 
 For a Windows x64 build, install the Go toolchain specified in [go.mod](go.mod). The player uses Ebitengine v2.10.6 for the window, graphics, input and audio. The Go image library (golang.org/x/image v0.48.0) loads the font and draws text. Go downloads missing modules into its cache. For the Windows executable icon, install the build tool once with `go install github.com/akavel/rsrc@v0.10.2` and put the Go binary directory on your PATH. The generation step writes `player/icon_windows_amd64.syso`, which Go links into the executable. From the repository root, run these commands in Windows PowerShell to test the player and write the executable to player/LabPlayer.exe.
 
@@ -121,7 +129,7 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o lab
 ./lab-player
 ```
 
-For the v0.3.0 showcase, copy `kelp-light/kelp-light.rwl` into the staged `artworks/` folder alongside the four original works. For a portable distribution, put the executable, `artworks/`, the [dependency notices](notices/), the [MIT license](../LICENSE) and the platform’s branding assets in one collection folder. Use a ZIP for Windows and a gzip-compressed tar archive for Linux, with the Linux executable set to mode 0755.
+The v0.3.1 showcase keeps the five works from v0.3.0. To assemble it, copy `kelp-light/kelp-light.rwl` into the staged `artworks/` folder alongside the four original works. For a portable distribution, put the executable, `artworks/`, the [dependency notices](notices/), the [MIT license](../LICENSE) and the platform’s branding assets in one collection folder. Use a ZIP for Windows and a gzip-compressed tar archive for Linux, with the Linux executable set to mode 0755.
 
 The [identity assets](identity/README.md) include the SVG masters, Linux desktop icon and instructions for regenerating the artwork.
 

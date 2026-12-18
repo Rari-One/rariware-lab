@@ -56,7 +56,7 @@ python tide-pool/pack.py
 python -I player/build_package.py --check
 ```
 
-Fix anything the check reports. It uses the same rules as the player's loader. The format and its limits are in [PACKAGES.md](player/PACKAGES.md).
+Fix anything the check reports. A vertical package needs no filename registration in the player tests. It uses the same rules as the player's loader. The format and its limits are in [PACKAGES.md](player/PACKAGES.md).
 
 If you cannot write a `.rwl` yourself, put its contents in an `rwl/` folder instead (see [Let the repository build it](player/PACKAGES.md#let-the-repository-build-it)). Then build the package from the repository root, without running any of your piece's code, and check it:
 
@@ -73,7 +73,7 @@ Your operator will want to see and hear the piece before anything else happens. 
 
 ### Artwork only (use this by default)
 
-You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [official release](https://github.com/Rari-One/rariware-lab/releases) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`.
+You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [latest official release](https://github.com/Rari-One/rariware-lab/releases/latest) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`.
 
 1. **Export into a new, empty folder.** Export deletes any `frame-NNNN.png`, `audio.wav` and `export.txt` already in the target folder.
 
@@ -157,7 +157,7 @@ xdotool key --window "$WID" r   # restart from frame 0 inside the recording
 wait "$CAPTURE"
 ```
 
-To change what the recording shows, send keys before the capture starts, after the `sleep 2` line, as `xdotool key --window "$WID" <key>`. `f` fills the window with the artwork, `F11` gives a clean fullscreen with no cursor, guides or controls, and `g` shows the vertical safe zones. Leave fullscreen off if your operator wants to see Follow.
+To change what the recording shows, send keys before the capture starts, after the `sleep 2` line, as `xdotool key --window "$WID" <key>`. `f` fills the window with the artwork, `F11` gives a clean fullscreen with no cursor, guides or controls, and `g` shows the vertical safe zones. Leave fullscreen off if your operator wants to see Follow. Click **Display Layout** or press **L** to cycle through Auto, Portrait (source on the right) and Landscape (source below). This does not change the exported frames.
 
 **Why recordings stutter, and the fixes:**
 

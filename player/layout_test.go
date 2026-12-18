@@ -19,12 +19,8 @@ import (
 	"golang.org/x/image/font/opentype"
 )
 
-// Works in the repository made vertical on purpose. Every other package is
-// landscape and must keep the original stacked layout.
-var verticalWorks = map[string]bool{"glass-and-grain.rwl": true, "heron-at-dawn.rwl": true, "kelp-light.rwl": true, "kingfisher.rwl": true, "latent-tide.rwl": true, "sky-lantern.rwl": true}
-
-// Landscape packages keep exactly the old positions and their old order at
-// the top of the library; the vertical works open side by side after them.
+// Check Auto against the rendered dimensions of every package, including
+// new contributions. A cell is 9 pixels wide and 18 pixels high.
 func TestExistingWorksKeepTheirLayout(t *testing.T) {
 	withLibrary(t)
 	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
@@ -47,11 +43,12 @@ func TestExistingWorksKeepTheirLayout(t *testing.T) {
 		t.Fatal(err, len(pieces))
 	}
 	tex := e.NewImage(9, 18)
+	defer tex.Deallocate()
 	var landscape, vertical []int
 	for i, p := range pieces {
 		g := player{view: view{w: 1180, h: 860, nav: true}}
 		g.id, g.tex = i, tex
-		if verticalWorks[filepath.Base(p.path)] {
+		if p.h*18 > p.w*9 {
 			if !p.tall() || !g.sideBySide() {
 				t.Fatalf("%s should open side by side as a vertical work", p.path)
 			}
@@ -73,15 +70,10 @@ func TestExistingWorksKeepTheirLayout(t *testing.T) {
 			t.Fatalf("%s: art area moved", p.path)
 		}
 	}
-	if len(vertical) != len(verticalWorks) {
-		t.Fatalf("found %d of the %d vertical works", len(vertical), len(verticalWorks))
-	}
 	order := (&player{}).order()
 	want := append(landscape, vertical...)
-	for i := range order {
-		if order[i] != want[i] {
-			t.Fatal("library order changed", order, want)
-		}
+	if !slices.Equal(order, want) {
+		t.Fatal("library order changed", order, want)
 	}
 }
 
@@ -373,7 +365,6 @@ func TestAudioFrameBoundaries(t *testing.T) {
 }
 
 // These expectations use rendered dimensions, independent of repository names.
-// The legacy repository check above stays until release validation.
 func TestDisplayLayoutModes(t *testing.T) {
 	withLibrary(t)
 	// At 9 x 18 pixels per cell, 80 columns and 40 rows are square.

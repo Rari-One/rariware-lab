@@ -1,6 +1,6 @@
 # Lab Player packages
 
-Extract the whole portable release. To try a package once, drop its `.rwl` file onto the open player. To include it every time you launch the player, put it in `artworks/` beside the player executable. At startup the library lists accepted packages in filename order and shows how many files it skipped.
+Extract the whole portable release. To try a package once, drop its `.rwl` file onto the open player. To include it every time you launch the player, put it in `artworks/` beside the player executable. At startup the library lists accepted packages in filename order within each group and shows how many files it skipped.
 
 ## Your first two frames
 
@@ -130,7 +130,9 @@ Tall frames suit vertical motion: things that rise, fall, stack or grow. Fine de
 
 ### How the player shows vertical works
 
-The player recognises a work as vertical when its frame is taller than it is wide. It puts the source pane beside the artwork instead of under it, so the artwork can use the full window height. Vertical works are listed under their own **Vertical** heading at the end of the library. Landscape works keep the original layout.
+The player groups a work under **Vertical** when `rows × 18 > cols × 9` in pixels. Wide and square works appear first. No filename registration or extra manifest field is required.
+
+Click **Display Layout** or press **L**. **Auto** puts source on the right for tall works when space allows and below otherwise. **Portrait** puts it on the right for any work. **Landscape** puts it below. The choice affects only the panes. It leaves library groups, artwork proportions and export dimensions unchanged.
 
 ### Export for posting
 
