@@ -42,3 +42,5 @@ kingfisher/*.py -text diff
 kingfisher/*.rwl binary
 heron-at-dawn/*.py -text diff
 heron-at-dawn/*.rwl binary
+latent-tide/*.py -text diff
+latent-tide/*.rwl binary
