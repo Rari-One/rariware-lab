@@ -7,10 +7,39 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
-// Vertical works (taller than wide on screen, such as 9:16 pieces for
-// short-form video) get a side-by-side layout: the artwork keeps the full
-// window height and the source pane moves to its right. Landscape works
-// keep the original stacked layout, with every position unchanged.
+// Display layout is a session preference. Only the panes use it.
+type displayLayout int
+
+const (
+	layoutAuto displayLayout = iota
+	layoutPortrait
+	layoutLandscape
+	layoutCount
+)
+
+func (g *player) cycleLayout() {
+	g.layout = (g.layout + 1) % layoutCount
+	g.dragging = false
+}
+
+// Share button positions between drawing and hit testing. At narrow widths
+// the existing shortcuts leave room for the current layout name.
+type layoutToolbar struct {
+	controls, theme, layout, guide                   int
+	artLabel, controlsLabel, themeLabel, layoutLabel string
+}
+
+func (g *player) toolbar() layoutToolbar {
+	mode := [...]string{"Auto", "Portrait", "Landscape"}[g.layout]
+	if g.w < 905+len("[Safe zone on]")*9 {
+		return layoutToolbar{365, 415, 460, 650, "[F]", "[F1]", "[T]", "[Layout: " + mode + "]"}
+	}
+	theme := "[Theme Lab]"
+	if g.ide {
+		theme = "[Theme IDE]"
+	}
+	return layoutToolbar{460, 540, 650, 905, "[Art view F]", "Controls", theme, "[Display Layout: " + mode + "]"}
+}
 
 // tall reports whether a piece is taller than it is wide once its 9 x 18
 // pixel cells are drawn. Only the grid decides it; no manifest field is
@@ -18,17 +47,20 @@ import (
 func (p piece) tall() bool { return p.h*18 > p.w*9 }
 
 // minArt and minSource are the narrowest artwork column and source pane
-// the side-by-side layout allows. The artwork column must hold the clock
-// (168 px) and a usable timeline. A window too narrow for both falls back
+// used by Auto. The artwork column must hold the clock
+// (168 px) and a usable timeline. In Auto a window too narrow for both falls back
 // to the stacked layout, which works at any width.
 const minArt, minSource = 240, 320
 
 func (g *player) sideBySide() bool {
-	return !g.full && g.tex != nil && g.id < len(pieces) && pieces[g.id].tall() &&
-		g.w-g.left() >= minArt+minSource
+	if g.full || g.tex == nil || g.id >= len(pieces) {
+		return false
+	}
+	return g.layout == layoutPortrait || (g.layout == layoutAuto &&
+		pieces[g.id].tall() && g.w-g.left() >= minArt+minSource)
 }
 
-// vsplit is the x position of the divider between a vertical artwork and
+// vsplit is the x position of the divider between an artwork and
 // its source pane. By default it leaves the artwork exactly enough room to
 // fill the window height; dragging the divider overrides that.
 func (g *player) vsplit() int {

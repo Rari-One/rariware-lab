@@ -44,7 +44,10 @@ Each tick marks a passage the artist chose. Drag the timeline to preview frames 
 - Drag the library’s right edge to give long titles more room. Drag it to the left edge to hide the library. **Tab** opens or closes it. Drag the divider below the timeline to give the source more room.
 - Open **Controls** for the keyboard shortcuts, timeline gestures and file drop. **F1** also opens it in Art view. **T** switches between the Lab and IDE themes. IDE gives the viewer a black background and changes the source text colors.
 - For pieces with sound, use your system’s sound output and volume controls.
-- Vertical works, such as 9:16 pieces made for short-form video, open with the source pane beside the artwork, so the artwork uses the full window height. Drag the divider between them to share the room differently. **G** shades the parts of the frame that short-form video apps cover with their own controls. Vertical works are listed under **Vertical** at the end of the library.
+- Click **Display Layout** (**Layout** in narrow windows) or press **L** to cycle through **Auto**, **Portrait** and **Landscape**. Auto starts each session. It puts source beside tall artwork when there is enough room and below it otherwise, including for square work. Portrait keeps source on the right and narrows the library if needed. Landscape keeps source below. Drag the divider to adjust the space.
+- The layout applies across works until you change it or quit. Switching keeps the picture in proportion and playback running from the same position. Library groups and exported frames follow the artwork’s original dimensions. **G** shades the parts of the frame that short-form video apps cover with their own controls. Vertical works are listed under **Vertical** at the end of the library.
+
+Compare [Auto with Glass & Grain](screenshots/auto.png), [Portrait with Carbon Paper](screenshots/portrait.png) and [Landscape with Glass & Grain](screenshots/landscape.png). The names describe the arrangement of the panes. The artwork stays upright.
 
 ## Record a clean view
 

@@ -15,6 +15,7 @@ import (
 )
 
 type view struct {
+	layout                                    displayLayout
 	sound                                     *audio.Player
 	ratio                                     float64
 	dragging                                  bool
@@ -200,7 +201,8 @@ func (g *player) Update() error {
 		}
 		return nil
 	}
-	if !g.capture && (key(e.KeyF1) || !g.help && !g.full && click && y < 36 && x >= 460 && x < 540) {
+	buttons := g.toolbar()
+	if !g.capture && (key(e.KeyF1) || !g.help && !g.full && click && y < 36 && x >= buttons.controls && x < buttons.theme) {
 		g.help = !g.help
 		g.dragging, g.resizingNav = false, false
 		e.SetCursorShape(e.CursorShapeDefault)
@@ -213,10 +215,10 @@ func (g *player) Update() error {
 		g.followMarker()
 		return nil
 	}
-	if key(e.KeyT) || !g.full && click && y < 36 && x >= 540 && x < 640 {
+	if key(e.KeyT) || !g.full && click && y < 36 && x >= buttons.theme && x < buttons.layout {
 		g.ide = !g.ide
 	}
-	if !g.capture && key(e.KeyG) || !g.full && click && y < 36 && x >= 650 && x < 800 && g.guideLabelFits() && g.tex != nil && pieces[g.id].tall() {
+	if !g.capture && key(e.KeyG) || !g.full && click && y < 36 && x >= buttons.guide && x < buttons.guide+140 && g.guideLabelFits() && g.tex != nil && pieces[g.id].tall() {
 		g.toggleGuide()
 	}
 	if g.resizingNav {
@@ -227,12 +229,17 @@ func (g *player) Update() error {
 		}
 		return nil
 	}
+	layoutClick := click && y >= 0 && y < 36 && x >= buttons.layout && x < buttons.layout+len(buttons.layoutLabel)*9
+	if !g.full && (key(e.KeyL) || layoutClick) {
+		g.cycleLayout()
+		return nil
+	}
 	if key(e.KeyBracketLeft) {
 		g.moveWork(-1)
 	} else if key(e.KeyBracketRight) {
 		g.moveWork(1)
 	}
-	if key(e.KeyF) || key(e.KeyEscape) && g.full || exitClick || click && !g.full && y < 36 && x >= 320 && x < 460 {
+	if key(e.KeyF) || key(e.KeyEscape) && g.full || exitClick || click && !g.full && y < 36 && x >= 320 && x < buttons.controls {
 		g.dragging = false
 		e.SetCursorShape(e.CursorShapeDefault)
 		g.full = !g.full
@@ -431,19 +438,17 @@ func (g *player) Draw(s *e.Image) {
 	label(10, 24, "[Library]", accent)
 	label(110, 24, button, accent)
 	label(220, 24, "[Restart]", accent)
-	label(330, 24, "[Art view F]", accent)
-	label(460, 24, "Controls", accent)
-	theme := "[Theme Lab]"
-	if g.ide {
-		theme = "[Theme IDE]"
-	}
-	label(540, 24, theme, accent)
+	buttons := g.toolbar()
+	label(330, 24, buttons.artLabel, accent)
+	label(buttons.controls, 24, buttons.controlsLabel, accent)
+	label(buttons.theme, 24, buttons.themeLabel, accent)
+	label(buttons.layout, 24, buttons.layoutLabel, accent)
 	if g.tex != nil && pieces[g.id].tall() && g.guideLabelFits() {
 		guide := "[Safe zone G]"
 		if g.guide {
 			guide = "[Safe zone on]"
 		}
-		label(650, 24, guide, accent)
+		label(buttons.guide, 24, guide, accent)
 	}
 	if g.nav {
 		g.drawLibrary(s)
@@ -480,7 +485,7 @@ func (g *player) Draw(s *e.Image) {
 
 // guideLabelFits reports whether the window is wide enough for the
 // "[Safe zone on]" button. In narrower windows the G key still works.
-func (g *player) guideLabelFits() bool { return 650+len("[Safe zone on]")*9 <= g.w }
+func (g *player) guideLabelFits() bool { return g.toolbar().guide+len("[Safe zone on]")*9 <= g.w }
 
 // toggleGuide shows or hides the safe-zone guide. It only draws over
 // vertical works, where short-form video apps place their own controls.
