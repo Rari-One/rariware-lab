@@ -20,7 +20,7 @@ import (
 
 // Works in the repository made vertical on purpose. Every other package is
 // landscape and must keep the original stacked layout.
-var verticalWorks = map[string]bool{"heron-at-dawn.rwl": true, "kelp-light.rwl": true, "kingfisher.rwl": true, "latent-tide.rwl": true}
+var verticalWorks = map[string]bool{"glass-and-grain.rwl": true, "heron-at-dawn.rwl": true, "kelp-light.rwl": true, "kingfisher.rwl": true, "latent-tide.rwl": true}
 
 // Landscape packages keep exactly the old positions and their old order at
 // the top of the library; the vertical works open side by side after them.
