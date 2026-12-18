@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -367,6 +368,134 @@ func TestAudioFrameBoundaries(t *testing.T) {
 			if sample != int64((i*48000+fps-1)/fps) || g.frame() != i%720 {
 				t.Fatal(fps, i, sample, g.frame())
 			}
+		}
+	}
+}
+
+// These expectations use rendered dimensions, independent of repository names.
+// The legacy repository check above stays until release validation.
+func TestDisplayLayoutModes(t *testing.T) {
+	withLibrary(t)
+	// At 9 x 18 pixels per cell, 80 columns and 40 rows are square.
+	pieces = []piece{
+		{w: 79, h: 40}, {w: 81, h: 40}, {w: 80, h: 40}, {w: 30, h: 40},
+	}
+	g := player{view: view{nav: true}}
+	g.tex = e.NewImage(9, 18)
+	defer g.tex.Deallocate()
+	g.Layout(1180, 860)
+	for id, tall := range []bool{true, false, false, true} {
+		g.id = id
+		for step, mode := range []displayLayout{layoutAuto, layoutPortrait, layoutLandscape, layoutAuto} {
+			if step > 0 {
+				g.cycleLayout()
+			}
+			side := mode == layoutPortrait || mode == layoutAuto && tall
+			if g.layout != mode || g.sideBySide() != side || pieces[id].tall() != tall {
+				t.Fatalf("work %d mode %d: side=%t tall=%t", id, mode, g.sideBySide(), pieces[id].tall())
+			}
+			left, top, right, bottom := g.artArea()
+			sx, sy := g.sourceOrigin()
+			bar := g.timeline()
+			if left != g.left() || top != 38 || bar.left != left+168 || bar.right != right-14 || bar.y != bottom+18 {
+				t.Fatal("misaligned timeline", id, mode, bar)
+			}
+			if side {
+				if sx != right || sy != 36 || bottom != g.h-40 || g.w-sx < minSource {
+					t.Fatal("right pane", id, mode, sx, sy)
+				}
+			} else if sx != left || sy != bottom+40 || right != g.w || sy != g.split() {
+				t.Fatal("lower pane", id, mode, sx, sy)
+			}
+			if !slices.Equal(g.order(), []int{1, 2, 0, 3}) {
+				t.Fatal("layout changed library groups", g.order())
+			}
+			w, h, _, _ := exportSize(pieces[id], 0, 0)
+			if tall && (w != 1080 || h != 1920) || !tall && (w != 1920 || h != 1080) {
+				t.Fatal("export dimensions", id, mode, w, h)
+			}
+			g.full = true
+			if g.sideBySide() {
+				t.Fatal("unexpected fullscreen layout")
+			}
+			if x, y, r, b := g.artArea(); x != 0 || y != 0 || r != g.w || b != g.h {
+				t.Fatal("fullscreen bounds")
+			}
+			g.full = false
+		}
+	}
+}
+
+func TestPortraitOverrideSmallWindow(t *testing.T) {
+	withLibrary(t)
+	pieces = []piece{{w: 60, h: 53}}
+	g := player{view: view{nav: true, navWidth: 280}}
+	g.tex = e.NewImage(9, 18)
+	defer g.tex.Deallocate()
+	g.Layout(640, 420)
+	if g.sideBySide() {
+		t.Fatal("auto should stack")
+	}
+	g.cycleLayout()
+	for _, width := range []int{640, 688, 800, 1030, 1031, 1180} {
+		g.Layout(width, 420)
+		for mode := layoutAuto; mode < layoutCount; mode++ {
+			g.layout = mode
+			b := g.toolbar()
+			if b.layout+9*len(b.layoutLabel) > min(width, b.guide) || b.theme+9*len(b.themeLabel) > b.layout {
+				t.Fatal("toolbar overlap", width, b)
+			}
+		}
+		g.layout = layoutPortrait
+		sx, _ := g.sourceOrigin()
+		if !g.sideBySide() || sx-g.left() < minArt || width-sx < 272 || g.timeline().right >= sx {
+			t.Fatal(width, g.left(), sx, g.timeline())
+		}
+	}
+	g.Layout(640, 420)
+	g.cycleLayout()
+	if g.left() != 280 || g.sideBySide() {
+		t.Fatal("library width was not restored")
+	}
+}
+
+func TestUnregisteredPortraitPlayback(t *testing.T) {
+	withLibrary(t)
+	// Give a real stereo package an unfamiliar name outside the repository.
+	data, err := os.ReadFile("../glass-and-grain/glass-and-grain.rwl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "new-submission.rwl")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if skipped, err := discover(dir); err != nil || skipped != 0 || len(pieces) != 1 {
+		t.Fatal(skipped, err, len(pieces))
+	}
+	g := player{view: view{nav: true}}
+	g.Layout(1180, 860)
+	if err := g.selectPiece(0); err != nil {
+		t.Fatal(err)
+	}
+	defer g.stopTrack()
+	defer g.tex.Deallocate()
+	if !g.sideBySide() || g.sound == nil {
+		t.Fatal("expected automatic portrait with audio")
+	}
+	g.togglePause()
+	if err := g.seekFrame(73); err != nil {
+		t.Fatal(err)
+	}
+	sound, tex, start := g.sound, g.tex, g.start
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	for _, side := range []bool{true, false, true} {
+		g.cycleLayout()
+		if g.sideBySide() != side || g.sound != sound || g.tex != tex || g.start != start || !g.paused || g.frame() != 73 {
+			t.Fatal("layout changed loaded work or transport", g.layout, g.frame())
 		}
 	}
 }
