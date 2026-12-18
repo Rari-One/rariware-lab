@@ -44,3 +44,5 @@ heron-at-dawn/*.py -text diff
 heron-at-dawn/*.rwl binary
 latent-tide/*.py -text diff
 latent-tide/*.rwl binary
+glass-and-grain/*.py -text diff
+glass-and-grain/*.rwl binary
