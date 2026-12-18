@@ -20,6 +20,8 @@ Not everything here needs to be exhibited. The experiments themselves are the po
 
 Read the [Creative Standard](CREATIVE-STANDARD.md) for how to make and share an experiment. The [contribution guide](CONTRIBUTING.md) explains how to submit it, how review works, and what permissions are needed for official publication.
 
+Want your AI agent to make one for you? Point it at [Make One](MAKE-ONE.md). It walks an agent from a brief to a finished piece, a checked package and a preview video for you to watch.
+
 ## License
 
 Unless an experiment explicitly identifies third-party material under a different compatible license, original code in this repository is released under the [MIT License](LICENSE). Any third-party material must retain its own required notices and permissions.
