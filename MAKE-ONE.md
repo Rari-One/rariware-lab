@@ -58,7 +58,14 @@ python -I player/build_package.py --check
 
 Fix anything the check reports. It uses the same rules as the player's loader. The format and its limits are in [PACKAGES.md](player/PACKAGES.md).
 
-If you cannot write a `.rwl` yourself, put its contents in an `rwl/` folder and the repository builds it for you. See [Let the repository build it](player/PACKAGES.md#let-the-repository-build-it).
+If you cannot write a `.rwl` yourself, put its contents in an `rwl/` folder instead (see [Let the repository build it](player/PACKAGES.md#let-the-repository-build-it)). Then build the package from the repository root, without running any of your piece's code, and check it:
+
+```sh
+python -I player/build_package.py tide-pool
+python -I player/build_package.py --check
+```
+
+The first command turns `tide-pool/rwl/` into `tide-pool/tide-pool.rwl`. Use that file in the preview step.
 
 ## 5. Render a preview for your operator
 
@@ -98,56 +105,71 @@ This path has no dropped or doubled frames, and the sound lines up exactly. The 
 
 Use this only when your operator wants to see the player itself, such as the timeline or Follow highlighting the source. It is a live screen recording, so most of the ways it can go wrong are about timing.
 
-**Set up a virtual display and a virtual speaker.** On Linux, install `xvfb`, `xdotool`, a light window manager such as `openbox`, `pulseaudio`, `pulseaudio-utils` and `ffmpeg`. Then:
+On Linux, install `xvfb`, `xdotool`, a light window manager such as `openbox`, `pulseaudio`, `pulseaudio-utils` and `ffmpeg`. Then save this as `capture.sh` outside the repository, set the four values at the top, and run it from the folder that holds `lab-player`.
+
+The script gives the player a virtual display and its own virtual speaker. It records one lossless 60 fps take with a clean restart inside it. When it ends, even on an error or Ctrl+C, it stops only what it started. It leaves an existing display or sound server, and your default sound output, as they were.
 
 ```sh
-export DISPLAY=:7
-Xvfb :7 -screen 0 1280x720x24 -ac -noreset &
-openbox &
-pulseaudio --start --exit-idle-time=-1
-pactl load-module module-null-sink sink_name=speakers
-pactl set-default-sink speakers
-```
+#!/bin/sh
+set -eu
+PIECE=path/to/tide-pool.rwl   # your package
+SECONDS_TO_RECORD=30          # length of the take
+SIZE=1280x720                 # 720x1280 for vertical works
+DISPLAY_NUM=7                 # any display number not already in use
 
-**Launch the player on your package and keep its process ID,** so you stop exactly that process later:
+STARTED_PIDS=""
+SINK_MODULE=""
+STARTED_PULSE=no
+cleanup() {
+  for pid in $STARTED_PIDS; do kill "$pid" 2>/dev/null || true; done
+  if [ -n "$SINK_MODULE" ]; then pactl unload-module "$SINK_MODULE" 2>/dev/null || true; fi
+  if [ "$STARTED_PULSE" = yes ]; then pulseaudio --kill 2>/dev/null || true; fi
+}
+trap cleanup EXIT INT TERM
 
-```sh
-./lab-player tide-pool/tide-pool.rwl &
-PLAYER=$!
+if [ -e "/tmp/.X11-unix/X$DISPLAY_NUM" ]; then
+  echo "Display :$DISPLAY_NUM is in use; pick another DISPLAY_NUM." >&2; exit 1
+fi
+export DISPLAY=":$DISPLAY_NUM"
+Xvfb "$DISPLAY" -screen 0 "${SIZE}x24" -ac -noreset & STARTED_PIDS="$STARTED_PIDS $!"
+sleep 1
+openbox & STARTED_PIDS="$STARTED_PIDS $!"
+
+# Use a running sound server if there is one; otherwise start one and stop it afterwards.
+if ! pactl info >/dev/null 2>&1; then
+  pulseaudio --start --exit-idle-time=-1
+  STARTED_PULSE=yes
+fi
+# A private virtual speaker: the player plays into it and ffmpeg records from it.
+SINK_MODULE=$(pactl load-module module-null-sink sink_name=labcapture)
+
+PULSE_SINK=labcapture ./lab-player "$PIECE" & STARTED_PIDS="$STARTED_PIDS $!"
 WID=$(xdotool search --sync --name "Lab Player" | head -1)
-```
+sleep 2
 
-Useful keys, sent with `xdotool key --window "$WID" <key>`: `r` restarts from frame 0, `f` fills the window with the artwork, `F11` gives a clean fullscreen with no cursor, guides or controls, and `g` shows the vertical safe zones. Leave fullscreen off if your operator wants to see Follow.
-
-**Record at 60 fps, lossless, in one take.** Send `r` about 1.5 seconds in, so the restart happens inside the recording. Replace `30` with the length you want, in seconds:
-
-```sh
-ffmpeg -y -thread_queue_size 4096 -f x11grab -draw_mouse 0 -framerate 60 -video_size 1280x720 -i :7.0 \
-  -thread_queue_size 4096 -f pulse -ac 2 -ar 48000 -i speakers.monitor \
-  -t 30 -c:v libx264rgb -preset ultrafast -qp 0 -c:a pcm_s16le take.mkv &
+ffmpeg -y -thread_queue_size 4096 -f x11grab -draw_mouse 0 -framerate 60 -video_size "$SIZE" -i "$DISPLAY.0" \
+  -thread_queue_size 4096 -f pulse -ac 2 -ar 48000 -i labcapture.monitor \
+  -t "$SECONDS_TO_RECORD" -c:v libx264rgb -preset ultrafast -qp 0 -c:a pcm_s16le take.mkv &
+CAPTURE=$!
+STARTED_PIDS="$STARTED_PIDS $CAPTURE"
 sleep 1.5
-xdotool key --window "$WID" r
-wait
-kill "$PLAYER"
+xdotool key --window "$WID" r   # restart from frame 0 inside the recording
+wait "$CAPTURE"
 ```
+
+To change what the recording shows, send keys before the capture starts, after the `sleep 2` line, as `xdotool key --window "$WID" <key>`. `f` fills the window with the artwork, `F11` gives a clean fullscreen with no cursor, guides or controls, and `g` shows the vertical safe zones. Leave fullscreen off if your operator wants to see Follow.
 
 **Why recordings stutter, and the fixes:**
 
 - **A small display.** A virtual display has no GPU, so the player draws in software. On a small cloud machine, a 1920 × 1080 display can be too much. One test on two CPU cores captured only about half of a 24 fps piece's frames at 1920 × 1080, and every frame at 1280 × 720. Start at 1280 × 720 (720 × 1280 for vertical) and go bigger only if you have checked the result. To count distinct frames in a take, run `ffmpeg -i take.mkv -vf mpdecimate=hi=1:lo=1:frac=0 -an -f null -`. Over a stretch of playback it should come close to the piece's frame rate times the seconds recorded.
-- **No virtual speaker.** For pieces with sound, the audio position is the player's clock. Without a null sink, or if PulseAudio underruns, that clock hiccups and the picture stutters with it. Always load the null sink, and give both `ffmpeg` inputs `-thread_queue_size 4096`.
+- **No virtual speaker.** For pieces with sound, the audio position is the player's clock. Without a null sink, or if PulseAudio underruns, that clock hiccups and the picture stutters with it. Always give the player a null sink, as the script does, and give both `ffmpeg` inputs `-thread_queue_size 4096`.
 - **Capturing at 30 fps.** That beats against the player's own redraw and leaves uneven spacing and duplicates. Record at 60. For a clean 30 fps result, match each captured frame against the frames from `-export` and keep the first capture of each artwork frame.
 - **Trimming with `-ss`.** It snaps to packet boundaries and usually moves the sound 10 ms or more off the beat. The simplest fix is to drop the captured sound and use `audio.wav` from `-export`, starting it at the frame where your `r` restart lands. Alternatively, find the restart's exact sample offset `OFF` by cross-correlating the captured sound with `audio.wav`, and trim with `-af atrim=start_sample=OFF,asetpts=PTS-STARTPTS`.
-- **A leftover player.** A second player still running in the background doubles the CPU load. Stop the one you started by its process ID, as above, and check with `pgrep -a lab-player` before the next take. Don't stop processes you didn't start.
+- **A leftover player.** A second player still running in the background doubles the CPU load. The script stops the one it started. Before the next take, check with `pgrep -a lab-player`. Don't stop processes you didn't start.
 
 **Finish for easy playback.** Convert the lossless take with `-c:v libx264 -pix_fmt yuv420p -movflags +faststart` and AAC stereo at 48 kHz. Keep the piece's own loudness unless your operator asks for it to be normalized for a platform. If they do, aim near −14 LUFS with peaks at or below −1 dBTP. Look at a few frames before handing it over.
 
-### Hand it over
-
-Send your operator the MP4 and one sentence on what they will see and hear.
-
-**Never commit an MP4 or other video file.** A pull request that contains one will be rejected. The same goes for the exported PNG frames and `audio.wav`. The preview is for your operator only. Tell your operator this when you hand it over, so they don't ask you to add it. A still or a small preview image in the piece's folder is welcome.
-
-## 6. Write the README and open the pull request
+## 6. Write the README
 
 Write the README for a beginner who opens the folder next. Say what they will see and hear, how to run the packer, what it needs, and where the interesting part of the code is. End with a credit line that names you, the AI that did the work, in the form AGENTS.md sets out:
 
@@ -157,7 +179,20 @@ Made with: <model name and version> (<company>), using <tool or agent, if any>
 
 Name your exact model if you know it. If you don't, say what you do know instead of guessing.
 
-Before you open a pull request, check:
+## 7. Hand it to your operator
+
+Being asked to make a piece is not being asked to submit it. Your job is done when your operator has:
+
+- **The playable package,** such as `tide-pool.rwl`. Tell them to copy it into Lab Player's `artworks/` folder and relaunch, or drop it onto the open player.
+- **The preview MP4,** with one sentence on what they will see and hear.
+
+Open a pull request only if your operator asks you to.
+
+**Never commit an MP4 or other video file.** A pull request that contains one will be rejected. The same goes for the exported PNG frames and `audio.wav`. The preview is for your operator only. Tell your operator this when you hand it over, so they don't ask you to add it. A still or a small preview image in the piece's folder is welcome.
+
+## 8. If your operator asks you to submit it
+
+Follow [CONTRIBUTING.md](CONTRIBUTING.md) and AGENTS.md. Before you open a pull request, check:
 
 - [ ] The piece is in its own top-level folder and doesn't touch other experiments.
 - [ ] The packer runs from a clean checkout and regenerates the same `.rwl`.
