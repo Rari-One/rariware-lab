@@ -3,7 +3,7 @@
     python chain.py 300   # frame 300 (of 600) in a UTF-8 truecolor terminal
 
 Standard library only. The grid is 60 x 53 cells: a 9:16 frame for
-phones, exporting at exactly twice its size. The chain hangs in the
+phones when exported at twice its native resolution. The chain hangs in the
 middle band so phone captions and buttons (top, bottom, right edge)
 cover only rain and roof.
 """
@@ -48,7 +48,7 @@ class Frame:
 
     def __init__(self, n):
         self.n = n
-        self.t = n / score.FPS
+        self.t = (n % score.FRAMES) / score.FPS
         self.cells = [[(" ", BACKGROUND) for _ in range(W)] for _ in range(H)]
         self.draw_sky()
         self.draw_rain()
@@ -80,10 +80,10 @@ class Frame:
         rng = random.Random(score.SEED + 2)
         for _ in range(90):
             x0 = rng.uniform(0, W)
-            speed = rng.uniform(14, 24)          # rows per second
+            cycles = rng.randint(5, 9)         # whole screen crossings per loop
             phase = rng.uniform(0, H)
             bright = rng.uniform(0.25, 0.7)
-            y = (phase + speed * self.t) % H
+            y = (phase + H * cycles * self.t / score.LOOP) % H
             x = x0 + y * 0.06                    # slight slant
             rgb = lerp(BACKGROUND, (150, 180, 210), bright)
             self.put(int(x), int(y), "╷", rgb)
@@ -98,7 +98,7 @@ class Frame:
             self.put(x, 7, "▀", (70, 76, 84))    # gutter catching light
         for y in range(11, 19):                  # window, warm and still
             for x in range(5, 13):
-                flicker = 0.92 + 0.08 * math.sin(self.t * 0.7 + x)
+                flicker = 0.92 + 0.08 * math.sin(math.tau * 2 * self.t / score.LOOP + x)
                 self.put(x, y, "█", tuple(int(c * flicker)
                                            for c in (196, 140, 74)))
         for y in range(11, 19):                  # mullions

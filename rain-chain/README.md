@@ -6,8 +6,10 @@ it passes, and the links are tuned like a scale, high at the top and
 low at the bottom, so one droplet plays a falling phrase and the
 basin answers with a splash. A warm window watches from the left.
 
-Vertical 60 × 53 characters at 30 frames a second, a 9:16 frame for
+Vertical 60 × 53 characters at 30 frames a second, a near-9:16 frame for
 phones. It loops seamlessly every 20 seconds.
+
+![Copper rain chain and stone basin outside a lit window at dusk](preview.png)
 
 ## What you will see and hear
 
@@ -26,8 +28,9 @@ phones. It loops seamlessly every 20 seconds.
 
 ## Run it
 
-You need Python 3.10 or newer. Everything uses the standard library:
-there are no dependencies.
+Drop the included `rain-chain.rwl` onto the [Lab Player](../player/).
+To rebuild it or explore the scripts, use Python 3.10 or newer.
+Everything uses the standard library; there are no dependencies.
 
 ```sh
 python pack.py       # builds rain-chain.rwl in this folder
@@ -41,7 +44,7 @@ The scripts write only the files named above, with no network access.
 the [Lab Player](../player/) to watch it with sound and browse the
 source beside it; turn on **Follow** to jump to the code behind each
 moment. Press **G** to see the areas phone apps cover with captions
-and buttons. The chain and basin stay clear of them.
+and buttons.
 
 ## Where to look in the code
 
@@ -53,7 +56,8 @@ and buttons. The chain and basin stay clear of them.
   basin's answer, `rain_bed()` the weather. Everything wraps around
   the loop seam.
 - `chain.py`: the picture. `draw_chain()` flashes a link in the same
-  moment its note sounds; `draw_sky()` dithers the dusk gradient.
+  moment its note sounds; `draw_sky()` dithers the dusk gradient. The rain crosses
+  the grid a whole number of times per loop so its positions repeat.
 - `pack.py`: builds the `.rwl` and its Follow markers, found by
   searching the source so they survive edits.
 
@@ -67,6 +71,8 @@ solving a quadratic for arrival times.
 ## License
 
 MIT License, Copyright (c) 2026 Rari-One. Original code, artwork and
-music use the repository's [MIT license](../LICENSE).
+music use the repository's [MIT license](LICENSE).
+
+Package and loop finishing: OpenAI, using Astrid.
 
 Made with: Muse Spark (Meta), using Muse

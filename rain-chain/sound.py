@@ -4,7 +4,7 @@
 
 Standard library only. Every sound is written into the loop with
 wrap-around, so a note ringing past the end carries on at the start
-and the loop seam is silent.
+without a click at the loop boundary.
 """
 import math
 import random
@@ -35,6 +35,11 @@ class Mix:
             self.right[j] += s * gr
 
 
+def release(i, n, seconds=0.025):
+    """Taper the last samples rather than cut a ringing wave mid-cycle."""
+    return min(1.0, (n - 1 - i) / (seconds * score.SAMPLE_RATE))
+
+
 def link_note(freq, size):
     """One link ringing: a damped sine with two quiet partials.
 
@@ -52,7 +57,7 @@ def link_note(freq, size):
         s = (math.sin(math.tau * freq * t)
              + 0.35 * math.sin(math.tau * freq * 2.76 * t) * math.exp(-3 * t)
              + 0.12 * math.sin(math.tau * freq * 5.4 * t) * math.exp(-6 * t))
-        out.append(0.16 * size * env * s)
+        out.append(0.16 * size * env * s * release(i, n))
     return out
 
 
@@ -73,7 +78,7 @@ def splash(size, rng):
         phase += math.tau * freq / score.SAMPLE_RATE
         lp += 0.18 * (rng.uniform(-1, 1) - lp)   # one-pole low-pass
         env = math.exp(-11 * t) * min(1.0, t / 0.006)
-        out.append(env * (0.22 * size * math.sin(phase) + 0.10 * lp))
+        out.append(env * release(i, n) * (0.22 * size * math.sin(phase) + 0.10 * lp))
     return out
 
 
@@ -89,7 +94,8 @@ def rain_bed(rng):
         t = i / score.SAMPLE_RATE
         lp += 0.06 * (rng.uniform(-1, 1) - lp)
         swell = 0.75 + 0.25 * math.sin(math.tau * 2 * t / score.LOOP)
-        out.append(0.05 * swell * lp)
+        fade = min(1.0, i / (0.025 * score.SAMPLE_RATE), release(i, N))
+        out.append(0.05 * swell * lp * fade)
     return out
 
 

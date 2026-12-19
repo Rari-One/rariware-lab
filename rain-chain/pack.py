@@ -73,9 +73,8 @@ def main():
         add(archive, "audio.pcm", audio)
         for f in SOURCES:
             add(archive, "source/" + f, (HERE / f).read_bytes())
-        license_path = HERE.parent / "LICENSE"
-        if license_path.exists():
-            add(archive, "LICENSE.txt", license_path.read_bytes())
+        license_path = HERE / "LICENSE"
+        add(archive, "LICENSE.txt", license_path.read_bytes())
     print("%s: %d frames at %d fps, %.1f s, %d droplets"
           % (out, score.FRAMES, score.FPS, score.LOOP,
              len(score.compose())))
