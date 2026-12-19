@@ -95,12 +95,12 @@ On Linux, download, verify and unpack it outside the repository. The archive unp
 ```sh
 curl -LO https://github.com/Rari-One/rariware-lab/releases/latest/download/LabPlayer-Showcase-Collection-linux-x64.tar.gz
 curl -LO https://github.com/Rari-One/rariware-lab/releases/latest/download/SHA256SUMS.txt
-sha256sum -c --ignore-missing SHA256SUMS.txt
-tar -xzf LabPlayer-Showcase-Collection-linux-x64.tar.gz
-cd LabPlayer-Showcase-Collection-linux-x64
+grep ' LabPlayer-Showcase-Collection-linux-x64.tar.gz$' SHA256SUMS.txt | sha256sum -c - &&
+  tar -xzf LabPlayer-Showcase-Collection-linux-x64.tar.gz &&
+  cd LabPlayer-Showcase-Collection-linux-x64
 ```
 
-Stop if the hash check doesn't print `OK`. In the commands below, give the full or relative path to your package from this folder.
+The last three lines run as one command. The archive is unpacked only if its own checksum line is found and matches, so a failed or missing check stops there. In the commands below, give the full or relative path to your package from this folder.
 
 1. **Export into a new, empty folder.** Export deletes any `frame-NNNN.png`, `audio.wav` and `export.txt` already in the target folder.
 
