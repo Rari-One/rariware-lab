@@ -10,7 +10,7 @@ decoded-cell budget), six source listings and three dozen Follow markers.
 import json
 import sys
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from journey import FPS, FRAMES, H, W
 from voices import render
@@ -72,15 +72,21 @@ def main():
         "sources": ["source/" + s for s in SOURCES], "markers": markers,
     }
     output.parent.mkdir(parents=True, exist_ok=True)
-    with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=9) as z:
-        z.writestr("manifest.json", json.dumps(manifest))
+    def add(z, name, data):
+        # A fixed date makes the package byte-for-byte identical on every run;
+        # otherwise ZIP stores the time the packer ran. Level 9 keeps it under
+        # the 16 MiB limit.
+        info = ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+        info.compress_type = ZIP_DEFLATED
+        z.writestr(info, data, compresslevel=9)
+
+    with ZipFile(output, "w") as z:
+        add(z, "manifest.json", json.dumps(manifest))
         for src in SOURCES:
-            z.write(ROOT / src, "source/" + src)
-        z.write(ROOT.parent / "LICENSE", "LICENSE.txt")
-        z.writestr("audio.pcm", render().tobytes())
-        with z.open("frames.bin", "w") as out:
-            for n in range(FRAMES):
-                out.write(image(n))
+            add(z, "source/" + src, (ROOT / src).read_bytes())
+        add(z, "LICENSE.txt", (ROOT.parent / "LICENSE").read_bytes())
+        add(z, "audio.pcm", render().tobytes())
+        add(z, "frames.bin", b"".join(image(n) for n in range(FRAMES)))
     size = output.stat().st_size
     print(f"{output.name}: {size:,} bytes ({size / (16 << 20):.0%} of the 16 MiB package limit)")
 
