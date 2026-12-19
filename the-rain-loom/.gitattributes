@@ -1,0 +1,4 @@
+# Preserve the exact source and license bytes used by the packer.
+*.py -text diff
+LICENSE -text diff
+*.rwl binary
