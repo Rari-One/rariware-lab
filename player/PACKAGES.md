@@ -4,13 +4,21 @@ Extract the whole portable release. To try a package once, drop its `.rwl` file 
 
 ## Your first two frames
 
-From `player/`, save this as `first_art.py` and run `python first_art.py` with Python 3.10 or newer. The script uses the Python standard library. It reads its own source and writes `artworks/passing-light.rwl`, replacing that file if it exists. Drop the result onto the player to open **Passing light**. One amber light moves between two positions each second. Change the two strings or the RGB values to give it a different rhythm or color.
+From `player/`, save this as `first_art.py` and run `python first_art.py` with Python 3.10 or newer (use `python3` if your system has no `python` command). The script uses the Python standard library. It reads its own source and the repository's `LICENSE`, and writes `artworks/passing-light.rwl`, replacing that file if it exists. Each entry gets a fixed date, so running it again produces an identical file. Drop the result onto the player to open **Passing light**. One amber light moves between two positions each second. Change the two strings or the RGB values to give it a different rhythm or color.
 
 ```python
 import json
 import struct
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+
+def entry(name):
+    # A fixed date, so the same script always writes the same bytes.
+    info = ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+    info.compress_type = ZIP_DEFLATED
+    return info
+
 
 pictures = ["●   ", "   ●"]
 header = dict(version=1, title="Passing light", cols=4, rows=1,
@@ -19,10 +27,11 @@ header = dict(version=1, title="Passing light", cols=4, rows=1,
 cells = b"".join(struct.pack("<HBBB", ord(ch), 247, 184, 98)
                  for picture in pictures for ch in picture)
 Path("artworks").mkdir(exist_ok=True)
-with ZipFile("artworks/passing-light.rwl", "w", ZIP_DEFLATED) as artwork:
-    artwork.writestr("manifest.json", json.dumps(header))
-    artwork.writestr("frames.bin", cells)
-    artwork.write(__file__, "source/first_art.py")
+with ZipFile("artworks/passing-light.rwl", "w") as artwork:
+    artwork.writestr(entry("manifest.json"), json.dumps(header))
+    artwork.writestr(entry("frames.bin"), cells)
+    artwork.writestr(entry("source/first_art.py"), Path(__file__).read_bytes())
+    artwork.writestr(entry("LICENSE.txt"), Path("../LICENSE").read_bytes())
 ```
 
 ## Convert an existing gallery export
@@ -95,13 +104,21 @@ Use **30 frames per second**, the rate both platforms expect. At 30 fps the 900-
 
 ### Your first vertical frames
 
-From `player/`, save this as `first_vertical.py` and run `python first_vertical.py` with Python 3.10 or newer. It writes `artworks/rising-light.rwl`, replacing that file if it exists. **Rising light** is three seconds of an amber bar climbing a 63 × 56 frame.
+From `player/`, save this as `first_vertical.py` and run `python first_vertical.py` with Python 3.10 or newer (or `python3`). Like the first example, it includes its own source and the repository's `LICENSE` with fixed dates, and writes `artworks/rising-light.rwl`, replacing that file if it exists. **Rising light** is three seconds of an amber bar climbing a 63 × 56 frame.
 
 ```python
 import json
 import struct
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+
+def entry(name):
+    # A fixed date, so the same script always writes the same bytes.
+    info = ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+    info.compress_type = ZIP_DEFLATED
+    return info
+
 
 cols, rows, fps, frames = 63, 56, 30, 90        # 9:16, three seconds
 header = dict(version=1, title="Rising light", cols=cols, rows=rows,
@@ -116,10 +133,11 @@ for n in range(frames):
             ch, rgb = ("█", (247, 184, 98)) if lit else (" ", (255, 255, 255))
             cells += struct.pack("<HBBB", ord(ch), *rgb)
 Path("artworks").mkdir(exist_ok=True)
-with ZipFile("artworks/rising-light.rwl", "w", ZIP_DEFLATED) as artwork:
-    artwork.writestr("manifest.json", json.dumps(header))
-    artwork.writestr("frames.bin", bytes(cells))
-    artwork.write(__file__, "source/first_vertical.py")
+with ZipFile("artworks/rising-light.rwl", "w") as artwork:
+    artwork.writestr(entry("manifest.json"), json.dumps(header))
+    artwork.writestr(entry("frames.bin"), bytes(cells))
+    artwork.writestr(entry("source/first_vertical.py"), Path(__file__).read_bytes())
+    artwork.writestr(entry("LICENSE.txt"), Path("../LICENSE").read_bytes())
 ```
 
 ### Compose for a phone

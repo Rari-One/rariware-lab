@@ -64,7 +64,7 @@ While you build it:
 
 ## 4. Package and check
 
-Run your packer, then check every package in the repository from its root:
+Run your packer, then check every package in the repository from its root. The commands on this page use `python`. If your system only has `python3`, as many Linux systems do, use that instead.
 
 ```sh
 python tide-pool/pack.py
@@ -90,13 +90,25 @@ Your operator will want to see and hear the piece before anything else happens. 
 
 You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [latest official release](https://github.com/Rari-One/rariware-lab/releases/latest) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`.
 
+On Linux, download, verify and unpack it outside the repository. The archive unpacks into its own folder, `LabPlayer-Showcase-Collection-linux-x64/`, which holds `lab-player`. Run the player from that folder:
+
+```sh
+curl -LO https://github.com/Rari-One/rariware-lab/releases/latest/download/LabPlayer-Showcase-Collection-linux-x64.tar.gz
+curl -LO https://github.com/Rari-One/rariware-lab/releases/latest/download/SHA256SUMS.txt
+grep ' LabPlayer-Showcase-Collection-linux-x64.tar.gz$' SHA256SUMS.txt | sha256sum -c - &&
+  tar -xzf LabPlayer-Showcase-Collection-linux-x64.tar.gz &&
+  cd LabPlayer-Showcase-Collection-linux-x64
+```
+
+The last three lines run as one command. The archive is unpacked only if its own checksum line is found and matches, so a failed or missing check stops there. In the commands below, give the full or relative path to your package from this folder.
+
 1. **Export into a new, empty folder.** Export deletes any `frame-NNNN.png`, `audio.wav` and `export.txt` already in the target folder.
 
    ```sh
-   ./lab-player -export tide-pool/tide-pool.rwl preview-frames
+   ./lab-player -export path/to/tide-pool/tide-pool.rwl preview-frames
    ```
 
-   On Windows, run `.\LabPlayer.exe -export tide-pool\tide-pool.rwl preview-frames` and wait for `export.txt` to appear. It is written last, so once it exists the export has finished.
+   On Windows, run `.\LabPlayer.exe -export path\to\tide-pool\tide-pool.rwl preview-frames` and wait for `export.txt` to appear. It is written last, so once it exists the export has finished.
 
    The frames are 1920 × 1080, or 1080 × 1920 for vertical works. Add `-size 1280x720` (or any size from 16 to 4096 on a side) for something lighter.
 

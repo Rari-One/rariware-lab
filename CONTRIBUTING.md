@@ -10,7 +10,7 @@ Open a pull request (PR) with one top-level directory for your experiment. Inclu
 
 ## Checking a Lab Player package
 
-Run `python -I player/build_package.py --check` from the repository root. Portrait artwork uses the same [package format](player/PACKAGES.md#how-the-player-shows-vertical-works) as landscape artwork. The layout tests use the rendered dimensions, so you do not need to register the filename or change player code. Keep the existing binary file rules in `.gitattributes`.
+Run `python -I player/build_package.py --check` from the repository root (use `python3` if your system has no `python` command). Portrait artwork uses the same [package format](player/PACKAGES.md#how-the-player-shows-vertical-works) as landscape artwork. The layout tests use the rendered dimensions, so you do not need to register the filename or change player code. Keep the existing binary file rules in `.gitattributes`.
 
 ## What we welcome
 
