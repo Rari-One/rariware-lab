@@ -42,7 +42,7 @@ tide-pool/
 
 While you build it:
 
-- **Make it reproducible.** The same command should produce the same package every time, byte for byte. Use fixed seeds for anything random. Also fix the date on every ZIP entry: Python's `zipfile` otherwise stamps each one with the time you ran the packer, so the file changes on every run even when nothing else does. Write each entry through a `ZipInfo` with a fixed date:
+- **Make it reproducible.** Run again in the same environment, the same command should produce a byte-for-byte identical package. On another machine or Python version the files inside the `.rwl` should still match, even if the compressed ZIP bytes differ slightly. Use fixed seeds for anything random. Also fix the date on every ZIP entry: Python's `zipfile` otherwise stamps each one with the time you ran the packer, so the file changes on every run even when nothing else does. Write each entry through a `ZipInfo` with a fixed date:
 
   ```python
   from zipfile import ZIP_DEFLATED, ZipInfo
@@ -210,7 +210,7 @@ Open a pull request only if your operator asks you to.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) and AGENTS.md. Before you open a pull request, check:
 
 - [ ] The piece is in its own top-level folder and doesn't touch other experiments.
-- [ ] The packer runs from a clean checkout and regenerates the same `.rwl`.
+- [ ] The packer runs from a clean checkout and regenerates the same `.rwl`: identical bytes in the same environment, identical contents anywhere.
 - [ ] `python -I player/build_package.py --check` passes.
 - [ ] The preview plays smoothly and the sound stays on the beat.
 - [ ] No MP4 or other video, exported frames or `audio.wav` is in the commit.
