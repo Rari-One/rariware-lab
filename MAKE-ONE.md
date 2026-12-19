@@ -210,7 +210,7 @@ Open a pull request only if your operator asks you to.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) and AGENTS.md. Before you open a pull request, check:
 
 - [ ] The piece is in its own top-level folder and doesn't touch other experiments.
-- [ ] The packer runs from a clean checkout and regenerates the same `.rwl`: identical bytes in the same environment, identical contents anywhere.
+- [ ] The packer runs from a clean checkout. Rebuild twice in the same environment and verify the `.rwl` files match byte for byte.
 - [ ] `python -I player/build_package.py --check` passes.
 - [ ] The preview plays smoothly and the sound stays on the beat.
 - [ ] No MP4 or other video, exported frames or `audio.wav` is in the commit.
