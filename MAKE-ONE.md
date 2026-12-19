@@ -22,7 +22,7 @@ Open one finished piece that is close to what you want. Read its README and sour
 | If you want | Study | Why |
 | --- | --- | --- |
 | The smallest possible start | [Your first two frames](player/PACKAGES.md#your-first-two-frames) | A complete package in about 20 lines of standard-library Python |
-| Python with sound | [Umbra Choir](umbra-choir/) | One score drives both the stars and the glass tones |
+| Python with sound | [The Long Way Round](long-way-round/) | One score drives picture and sound; the README says exactly what the packer needs, writes and how long it takes. Uses NumPy |
 | A vertical piece with sound | [Kelp Light](kelp-light/) | 9:16 framing; markers found by searching the source, not hard-coded |
 | Go, silent | [Carbon Paper](carbon-paper/) | Braille engraving and a traveling impression |
 | JavaScript, silent | [Endpaper Tide](endpaper-tide/) | Combed ribbons of pixel color |
@@ -42,7 +42,22 @@ tide-pool/
 
 While you build it:
 
-- **Use a fixed seed.** The same command should produce the same package every time.
+- **Make it reproducible.** The same command should produce the same package every time, byte for byte. Use fixed seeds for anything random. Also fix the date on every ZIP entry: Python's `zipfile` otherwise stamps each one with the time you ran the packer, so the file changes on every run even when nothing else does. Write each entry through a `ZipInfo` with a fixed date:
+
+  ```python
+  from zipfile import ZIP_DEFLATED, ZipInfo
+
+  def entry(name):
+      info = ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+      info.compress_type = ZIP_DEFLATED
+      return info
+
+  package.writestr(entry("manifest.json"), json.dumps(header))
+  package.writestr(entry("source/tide.py"), Path("tide.py").read_bytes())
+  ```
+
+  Use `writestr` for files too. `write` copies each file's own modification time into the package.
+- **Include the license.** Add the repository's [LICENSE](LICENSE) to the package as `LICENSE.txt`, so the notice travels with the artwork. [PACKAGES.md](player/PACKAGES.md#make-a-package) asks for applicable notices. It counts toward the 12-entry limit.
 - **Stay offline and standard-library where you can.** If you need a dependency such as NumPy, name it and say what it does.
 - **Place Follow markers on the lines that teach.** Markers connect a moment in the artwork to the source line that made it. That link is what makes a Lab piece more than a video, so spend real care here. Find marker lines by searching for a comment or function name, as Kelp Light does, so they survive later edits. Use `endLine` to sweep across a passage while it plays.
 - **Comment the why.** Name each technique (a seeded random walk, a logarithmic spiral, an ADSR envelope) so a reader can look it up.
