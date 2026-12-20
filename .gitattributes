@@ -52,3 +52,5 @@ departures/*.mjs -text diff
 departures/*.rwl binary
 week-without-snow/*.mjs -text diff
 week-without-snow/*.rwl binary
+winter-switchback/*.mjs -text diff
+winter-switchback/*.rwl binary
