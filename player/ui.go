@@ -188,7 +188,10 @@ func (g *player) Update() error {
 		return err
 	}
 	// Fullscreen capture stays clean even when playback keys or the mouse move.
-	if !g.help && (key(e.KeyF11) || g.capture && (key(e.KeyEscape) || key(e.KeyF))) {
+	// Ctrl+Cmd+F is the Mac's own fullscreen shortcut; MacBook keyboards use
+	// F11 for volume, so it works alongside F11.
+	macFull := key(e.KeyF) && e.IsKeyPressed(e.KeyControl) && e.IsKeyPressed(e.KeyMeta)
+	if !g.help && (key(e.KeyF11) || macFull || g.capture && (key(e.KeyEscape) || key(e.KeyF))) {
 		g.capture = !g.capture
 		g.full = g.capture
 		g.dragging, g.resizingNav = false, false
@@ -413,6 +416,13 @@ func (g *player) Draw(s *e.Image) {
 		op := &e.DrawImageOptions{}
 		op.GeoM.Scale(scale, scale)
 		op.GeoM.Translate(x0, y0)
+		// Shrinking with the default nearest filter drops whole rows and
+		// columns of pixels, which cuts strokes out of letters in a small pane.
+		// Blend instead when the work is drawn below its own size; at full
+		// size or larger, nearest keeps every cell crisp.
+		if scale < 1 {
+			op.Filter = e.FilterLinear
+		}
 		s.DrawImage(g.tex, op)
 		if !g.capture && g.guide && p.tall() {
 			g.drawSafeZones(s, float32(x0), float32(y0), float32(aw*scale), float32(ah*scale))

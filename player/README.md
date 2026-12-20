@@ -55,7 +55,7 @@ Compare [Auto with Glass & Grain](screenshots/auto.png), [Portrait with Carbon P
 
 ## Record a clean view
 
-Select **Kelp Light** under **Vertical**. Use **G** to preview safe zones, then press **F11** for fullscreen capture. The player hides the cursor, guide, controls, messages and exit hint, even while you move the mouse or restart with **R**. Press **F11** or **Escape** to return to the regular window.
+Select **Kelp Light** under **Vertical**. Use **G** to preview safe zones, then press **F11** for fullscreen capture (**Ctrl+Cmd+F** on a Mac). The player hides the cursor, guide, controls, messages and exit hint, even while you move the mouse or restart with **R**. Press **F11**, **Ctrl+Cmd+F** or **Escape** to return to the regular window.
 
 In your screen recorder, select the player, turn off cursor capture and crop any surrounding margins. The player fits the entire grid without stretching it. Kelp Light uses a 540 × 954 grid in pixels, slightly wider than 9:16. For an exact 1080 × 1920 canvas with six pixels of padding above and below, use frame export.
 
