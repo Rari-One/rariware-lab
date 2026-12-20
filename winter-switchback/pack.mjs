@@ -106,8 +106,6 @@ const outPath = process.argv[2] ? process.argv[2] : join(HERE, "winter-switchbac
 const licenseCandidates = [
   join(HERE, "..", "LICENSE"),
   join(HERE, "LICENSE"),
-  "/workspace/lab-clockwork-snowglobe/LICENSE",
-  "/workspace/lab-clockwork-snowglobe/rariware-lab/LICENSE",
 ];
 const licensePath = licenseCandidates.find((p) => existsSync(p));
 if (!licensePath) throw new Error("LICENSE file not found");
