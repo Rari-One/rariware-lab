@@ -179,7 +179,7 @@ func (g *player) drawLibrary(s *e.Image) {
 var shortcuts = [][2]string{
 	{"Space", "Pause or resume"}, {"R", "Restart work"}, {"[  /  ]", "Previous / next work"},
 	{",  /  .", "Step one frame while paused"}, {"F  /  Esc", "Toggle Art view / leave Art view"},
-	{"F11", "Clean fullscreen / return"}, {"L", "Layout: Auto / Portrait / Landscape"},
+	{"F11 / Ctrl+Cmd+F", "Clean fullscreen / return"}, {"L", "Layout: Auto / Portrait / Landscape"},
 	{"G", "Safe-zone guide on vertical works"}, {"Tab", "Hide or show library"}, {"Up / Down", "Scroll source one line"}, {"Page Up / Down", "Scroll source one page"},
 	{"Left / Right", "Scroll source horizontally"}, {"T", "Switch Lab / IDE theme"}, {"F1  /  Esc", "Toggle controls / close guide"},
 	{"Click tick / drag", "Jump to a marker / seek"}, {"Drop a .rwl", "Open a work for this session"},

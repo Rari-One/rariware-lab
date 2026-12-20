@@ -68,6 +68,50 @@ jobs:
           RWL_DIR: ../dist
         run: go test .
 
+  player-macos:
+    name: Build and test the player on macOS
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: rwl-packages
+          path: dist
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: player/go.mod
+          cache-dependency-path: player/go.sum
+      - name: Vet the player
+        working-directory: player
+        env:
+          CGO_ENABLED: "0"
+        run: go vet .
+      - name: Run the player's tests
+        working-directory: player
+        env:
+          CGO_ENABLED: "0"
+          RWL_DIR: ../dist
+        run: go test .
+      - name: Build the player from source
+        working-directory: player
+        env:
+          CGO_ENABLED: "0"
+        run: go build -trimpath -o lab-player .
+      # A headless export needs no window, GPU or sound device. It proves the
+      # macOS build can load a committed work and render all of its frames.
+      - name: Export a work headless
+        working-directory: player
+        run: |
+          mkdir -p "$RUNNER_TEMP/export"
+          ./lab-player -export ../departures/departures.rwl "$RUNNER_TEMP/export"
+          test -f "$RUNNER_TEMP/export/export.txt"
+          test -f "$RUNNER_TEMP/export/frame-0899.png"
+          test -f "$RUNNER_TEMP/export/audio.wav"
+          cat "$RUNNER_TEMP/export/export.txt"
+
   commit:
     name: Commit the requested package
     if: github.event_name == 'workflow_dispatch' && inputs.experiment != ''
