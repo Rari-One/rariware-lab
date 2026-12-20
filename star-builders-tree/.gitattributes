@@ -1,0 +1,3 @@
+# Keep the originals byte-identical to the listings inside the approved artwork.
+*.py -text diff
+*.rwl binary
