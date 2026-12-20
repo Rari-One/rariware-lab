@@ -48,3 +48,5 @@ glass-and-grain/*.py -text diff
 glass-and-grain/*.rwl binary
 sky-lantern/*.py -text diff
 sky-lantern/*.rwl binary
+departures/*.mjs -text diff
+departures/*.rwl binary
