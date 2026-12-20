@@ -127,6 +127,17 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o lab
 ./lab-player
 ```
 
+On a Mac, with Apple Silicon or Intel, build from source in Terminal. There is no macOS release, and a player you build yourself opens without Gatekeeper's prompts for downloaded apps. Install Go from [go.dev/dl](https://go.dev/dl/): the macOS ARM64 installer for Apple Silicon, or x86-64 for Intel. Any recent Go fetches the version in go.mod on first use. Clone the repository into your home folder rather than Desktop or Documents, which macOS protects and may sync to iCloud. If `git` asks to install the Command Line Tools, accept and run the command again. From the repository root:
+
+```sh
+cd player
+CGO_ENABLED=0 go test ./...
+CGO_ENABLED=0 go build -trimpath -o lab-player .
+./lab-player ../departures/departures.rwl
+```
+
+On a MacBook, F11 controls volume and Fn+F11 shows the desktop, so use **Ctrl+Cmd+F** for clean fullscreen. The [packages workflow](../.github/workflows/packages.yml) builds and tests the player on macOS too, and exports a work headless as a smoke test.
+
 The v0.3.1 showcase keeps the five works from v0.3.0. To assemble it, copy `kelp-light/kelp-light.rwl` into the staged `artworks/` folder alongside the four original works. For a portable distribution, put the executable, `artworks/`, the [dependency notices](notices/), the [MIT license](../LICENSE) and the platform’s branding assets in one collection folder. Use a ZIP for Windows and a gzip-compressed tar archive for Linux, with the Linux executable set to mode 0755.
 
 The [identity assets](identity/README.md) include the SVG masters, Linux desktop icon and instructions for regenerating the artwork.
