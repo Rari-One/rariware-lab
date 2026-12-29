@@ -1,29 +1,34 @@
 """Package Worldseed into a deterministic Lab Player v0.4 .rwl archive.
 
-    # Recommended (Ogg Vorbis ~9x smaller audio, byte-for-byte reproducible):
     python worldseed/sound.py --out worldseed-tmp.wav
     oggenc --serial 1 -q 6 -o worldseed-tmp.ogg worldseed-tmp.wav
     python worldseed/pack.py --audio worldseed-tmp.ogg
 
-    # Or standard offline fallback (raw 48 kHz stereo PCM, no external encoder):
-    python worldseed/pack.py
+Requires NumPy (tested with numpy==2.5.5), Pillow (tested with pillow==13.0.0),
+and a pre-encoded 48 kHz stereo Ogg Vorbis track (audio.ogg). Full-quality
+60-second 90 x 80 HD frames plus raw 48 kHz stereo PCM would exceed Lab Player
+v0.4's 24 MiB package limit, so Ogg Vorbis is required and the assembled archive
+is checked against the 24 MiB ceiling before replacing an existing package.
 
-Requires NumPy (tested with numpy==2.5.5) and Pillow (tested with pillow==13.0.0).
 Uses fixed ZIP timestamps so repeated runs in the same environment write
 byte-for-byte identical .rwl archives. Uses no network and executes no subprocesses.
 """
 import argparse
+import io
 import json
+import os
+import sys
+import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import score
-import sound
 import worldseed
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 FIXED_DATE = (2026, 1, 1, 0, 0, 0)
+MAX_ARCHIVE_BYTES = 24 * 1024 * 1024  # Lab Player v0.4 archive limit
 
 
 def zip_entry(name):
@@ -91,20 +96,59 @@ def build_markers():
     return markers
 
 
-def build_package(output_path, seed=score.DEFAULT_SEED, audio_ogg_path=None):
+def _load_ogg_audio(audio_ogg_path):
+    if audio_ogg_path is None:
+        raise ValueError(
+            "An Ogg Vorbis soundtrack (--audio path/to/audio.ogg) is required so the "
+            "full-quality 60 s 90x80 archive stays within Lab Player v0.4's 24 MiB limit."
+        )
+    path = Path(audio_ogg_path)
+    if not path.is_file():
+        raise ValueError(f"Ogg Vorbis audio file not found: {path}")
+    audio_bytes = path.read_bytes()
+    if len(audio_bytes) < 4 or audio_bytes[:4] != b"OggS":
+        raise ValueError(f"Expected an Ogg Vorbis file starting with 'OggS': {path}")
+    if len(audio_bytes) >= MAX_ARCHIVE_BYTES:
+        raise ValueError(
+            f"Audio file {path} is {len(audio_bytes) / 1048576:.2f} MiB, exceeding "
+            f"Lab Player v0.4's {MAX_ARCHIVE_BYTES // 1048576} MiB archive limit."
+        )
+    return audio_bytes
+
+
+def _write_checked_archive(output_path, archive_bytes, max_bytes=MAX_ARCHIVE_BYTES):
+    """Reject oversized archives before atomically replacing any existing package."""
+    if len(archive_bytes) > max_bytes:
+        raise ValueError(
+            f"Assembled archive is {len(archive_bytes) / 1048576:.2f} MiB, exceeding "
+            f"Lab Player v0.4's {max_bytes / 1048576:.0f} MiB limit; existing "
+            f"{output_path} was left untouched."
+        )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=output_path.parent,
+        prefix=f".{output_path.name}.",
+        suffix=".tmp",
+    )
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(archive_bytes)
+        os.replace(tmp_name, output_path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def build_package(output_path, audio_ogg_path, seed=score.DEFAULT_SEED, max_archive_bytes=MAX_ARCHIVE_BYTES):
+    audio_bytes = _load_ogg_audio(audio_ogg_path)
     events = score.compose(seed)
     frames_buf = bytearray()
     for f in range(score.FRAMES):
         frame_bytes, _, _ = worldseed.render_frame(f, events)
         frames_buf += frame_bytes
-
-    if audio_ogg_path is not None:
-        audio_member = "audio.ogg"
-        audio_bytes = Path(audio_ogg_path).read_bytes()
-    else:
-        left, right = sound.render(seed)
-        audio_member = "audio.pcm"
-        audio_bytes = sound.to_pcm16(left, right)
 
     bg_hex = f"#{worldseed.BACKGROUND[0]:02x}{worldseed.BACKGROUND[1]:02x}{worldseed.BACKGROUND[2]:02x}"
     sources = [
@@ -121,35 +165,52 @@ def build_package(output_path, seed=score.DEFAULT_SEED, audio_ogg_path=None):
         "fps": score.FPS,
         "frames": score.FRAMES,
         "background": bg_hex,
-        "audio": audio_member,
+        "audio": "audio.ogg",
         "sources": sources,
         "markers": build_markers(),
     }
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with ZipFile(output_path, "w", compression=ZIP_DEFLATED, compresslevel=9) as zf:
+    archive_buf = io.BytesIO()
+    with ZipFile(archive_buf, "w", compression=ZIP_DEFLATED, compresslevel=9) as zf:
         zf.writestr(zip_entry("manifest.json"), json.dumps(manifest, ensure_ascii=False, separators=(",", ":")))
         zf.writestr(zip_entry("frames.bin"), bytes(frames_buf))
-        zf.writestr(zip_entry(audio_member), audio_bytes)
+        zf.writestr(zip_entry("audio.ogg"), audio_bytes)
         for src in sources:
             name = src.split("/", 1)[1]
             zf.writestr(zip_entry(src), (HERE / name).read_bytes())
         zf.writestr(zip_entry("LICENSE.txt"), (REPO / "LICENSE").read_bytes())
 
-    size_mib = output_path.stat().st_size / (1024 * 1024)
+    archive_bytes = archive_buf.getvalue()
+    _write_checked_archive(output_path, archive_bytes, max_bytes=max_archive_bytes)
+
+    size_mib = len(archive_bytes) / 1048576
     print(f"{output_path}: {score.FRAMES} frames at {score.FPS} fps, {score.LOOP:.1f} s, "
-          f"{worldseed.W}x{worldseed.H}, {audio_member} ({len(audio_bytes)/1048576:.2f} MiB), "
+          f"{worldseed.W}x{worldseed.H}, audio.ogg ({len(audio_bytes)/1048576:.2f} MiB), "
           f"{len(events)} sparks, {size_mib:.2f} MiB total")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build worldseed.rwl for Lab Player v0.4.")
+    parser = argparse.ArgumentParser(
+        description=(
+            "Build worldseed.rwl for Lab Player v0.4. Requires a pre-encoded 48 kHz "
+            "stereo Ogg Vorbis file (--audio) so the full-quality 60 s 90x80 archive "
+            "stays within the 24 MiB package limit."
+        )
+    )
     parser.add_argument("output", nargs="?", type=Path, default=HERE / "worldseed.rwl")
     parser.add_argument("--seed", type=int, default=score.DEFAULT_SEED)
-    parser.add_argument("--audio", type=Path, default=None,
-                        help="Optional pre-encoded 48 kHz stereo audio.ogg (otherwise synthesizes raw audio.pcm)")
+    parser.add_argument(
+        "--audio",
+        type=Path,
+        required=True,
+        help="Path to pre-encoded 48 kHz stereo Ogg Vorbis audio (audio.ogg)",
+    )
     args = parser.parse_args()
-    build_package(args.output, seed=args.seed, audio_ogg_path=args.audio)
+    try:
+        build_package(args.output, audio_ogg_path=args.audio, seed=args.seed)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":

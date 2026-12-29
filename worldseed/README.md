@@ -37,7 +37,7 @@ python worldseed/pack.py --audio worldseed-tmp.ogg
 python -I player/build_package.py --check
 ```
 
-Remove the temporary `worldseed-tmp.wav` and `worldseed-tmp.ogg` files afterward. (Running `python worldseed/pack.py` without `--audio` still works offline with no external encoder by embedding raw `audio.pcm`.)
+Remove the temporary `worldseed-tmp.wav` and `worldseed-tmp.ogg` files afterward. Ogg Vorbis (`--audio`) is required to pack the full-quality 60-second `90 × 80` artwork within Lab Player v0.4's `24 MiB` archive ceiling (`pack.py` validates the assembled archive size before atomically replacing an existing `.rwl` file).
 
 ### Preview Individual Scripts
 - `python worldseed/score.py` — inspect the 20-bar progression, melody, cello elegy, ostinato, spark, and heartbeat counts (standard library only; writes no files).
@@ -73,6 +73,6 @@ ffmpeg -y -framerate 30 -i worldseed-frames/frame-%04d.png -i worldseed-frames/a
 - **Grid:** `90 × 80` cells (`810 × 1440` px native, exact 9:16; exports at `1080 × 1920` with zero letterboxing)
 - **Timing:** `1,800` frames at `30 fps` = `60.0 s` (`20` bars at `80 BPM`)
 - **Sound:** `48 kHz` stereo Ogg Vorbis (`audio.ogg`), `2,880,000` decoded stereo sample pairs (`-1.0 dBFS` peak, seamless circular reverb seam)
-- **Dependencies:** `numpy==2.5.5`, `pillow==13.0.0` (plus `oggenc` / `ffmpeg` for optional Ogg encoding; runs completely offline)
+- **Dependencies:** `numpy==2.5.5`, `pillow==13.0.0`, plus `oggenc` (from `vorbis-tools`) or `ffmpeg` (`libvorbis`) for Ogg Vorbis encoding when rebuilding `worldseed.rwl` (runs completely offline)
 
 Made with: Gemini (Google), using Antigravity
