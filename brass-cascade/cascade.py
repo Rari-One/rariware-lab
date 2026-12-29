@@ -119,8 +119,8 @@ def draw_backdrop(canvas, t):
     """Warm recessed cabinet glow behind the brass pegboard."""
     phase = math.tau * (t / score.LOOP)
     pulse = 0.22 + 0.04 * math.sin(phase * 2.0)
-    for py in range(24, 186, 2):
-        dy = (py - 104.0) / 76.0
+    for py in range(28, 168, 2):
+        dy = (py - 98.0) / 68.0
         for px in range(RAIL_L, RAIL_R + 1, 2):
             dx = (px - score.BOARD_CX) / 46.0
             d2 = dx * dx + dy * dy
@@ -134,21 +134,21 @@ def draw_backdrop(canvas, t):
 
 def draw_frame_and_lift(canvas, t, marbles):
     """Draw the antique-brass cabinet rails, top hopper and periodic left chain lift."""
-    # Vertical side rails enclosing the pegboard.
-    for py in range(22, 184):
+    # Vertical side rails enclosing the pegboard inside y = 26..168 (clear of Shorts margins).
+    for py in range(26, 168):
         for ox in range(-1, 2):
             sh = 0.85 if ox == -1 else (0.55 if ox == 0 else 0.25)
             col = brass_shade(sh)
             canvas.plot(RAIL_L + ox, py, col, pri=14, solid_ok=True)
             canvas.plot(RAIL_R + ox, py, col, pri=14, solid_ok=True)
 
-    # Top and bottom crossbars.
+    # Top and bottom crossbars (y = 26..27 and y = 167..168).
     for px in range(LIFT_X - 2, RAIL_R + 3):
-        for py in (22, 23, 183, 184):
-            sh = 0.78 if py in (22, 183) else 0.35
+        for py in (26, 27, 167, 168):
+            sh = 0.78 if py in (26, 167) else 0.35
             canvas.plot(px, py, brass_shade(sh), pri=15, solid_ok=True)
 
-    # Top release hopper chutes above columns 3, 5 and 7.
+    # Top release hopper chutes above columns 3, 5 and 7 (y = 28..32).
     for c in (3, 5, 7):
         hx = int(round(score.col_x(c)))
         # Brighten the chute briefly when a marble drops from this column.
@@ -159,23 +159,23 @@ def draw_frame_and_lift(canvas, t, marbles):
                 if dt < 0.28:
                     glow = max(glow, 1.0 - dt / 0.28)
         col = mix_rgb(brass_shade(0.65), (255, 244, 198), glow)
-        for py in range(24, 29):
-            half = 4 - (py - 24) // 2
+        for py in range(28, 33):
+            half = 4 - (py - 28) // 2
             for px in range(hx - half, hx + half + 1):
                 canvas.plot(px, py, col, pri=16, solid_ok=True)
 
     # Left-side brass chain lift carrying returned marbles smoothly upward.
-    for py in range(25, 182):
-        # Subtle moving chain link dots (12 links per loop).
+    for py in range(29, 166):
+        # Subtle moving chain link dots (periodic over the 24 s loop).
         if (py + int(t * 20)) % 4 == 0:
             canvas.plot(LIFT_X, py, (98, 76, 42), pri=8)
 
     n_cups = 6
-    lift_span = 152.0   # y = 178 up to y = 26
+    lift_span = 132.0   # y = 163 up to y = 31
     for i in range(n_cups):
         # Periodic upward travel: every cup completes 2 full cycles per 24 s loop.
         u = (i / n_cups + (t / score.LOOP) * 2.0) % 1.0
-        cy = int(round(178.0 - u * lift_span))
+        cy = int(round(163.0 - u * lift_span))
         # Brass lift cup.
         for ox in (-2, -1, 0, 1, 2):
             canvas.plot(LIFT_X + ox, cy + 1, brass_shade(0.65), pri=15)
@@ -192,10 +192,11 @@ def draw_resonators(canvas, t, bounces):
     # Even columns 0, 2, 4, 6, 8, 10 sit directly below row 6's staggered landings.
     for idx, col in enumerate((0, 2, 4, 6, 8, 10)):
         cx = int(round(score.col_x(col)))
-        # Organ-pipe length scales smoothly from low G3 (left) to high E5 (right).
-        tube_h = 15 - idx
+        # Organ-pipe length scales smoothly from low G3 (left) to high E5 (right),
+        # staying strictly above the bottom 20% safe-zone line (y < 169).
+        tube_h = 12 - idx
         y_top = int(score.CHUTE_Y)
-        y_bot = min(182, y_top + tube_h)
+        y_bot = min(166, y_top + tube_h)
 
         # Find most recent catch in this column (or adjacent odd column) for glow.
         flash = 0.0

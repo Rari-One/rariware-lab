@@ -29,15 +29,16 @@ BARS = 10                    # 10 bars = 24.0 seconds
 DEFAULT_SEED = 11
 
 # Pegboard layout in Braille-dot coordinates (120 x 212 canvas, centered at x=60).
-# Seven staggered rows fit cleanly inside the 9:16 phone safe zone (y=26..169).
+# Entire frame, 7 peg rows and bottom resonators stay inside the 9:16 phone
+# safe zone (top 12% = y<26, bottom 20% = y>169, right 12% = x>105).
 BOARD_CX = 60.0
 PEG_DX = 14.0                # horizontal spacing between adjacent pegs in a row
-PEG_DY = 18.0                # vertical drop between rows
-ROW0_Y = 44.0                # y of top peg row
-HOPPER_Y = 27.0              # release chute above row 0
-CHUTE_Y = 167.0              # bottom brass resonator tubes
+PEG_DY = 16.0                # vertical drop between rows
+ROW0_Y = 46.0                # y of top peg row
+HOPPER_Y = 32.0              # release chute above row 0
+CHUTE_Y = 154.0              # bottom brass resonator tubes (y=154..166)
 ROWS = 7                     # 7 peg rows (0..6) plus 1 resonator catch = 8 notes/marble
-GRAVITY = 760.0              # dots / s^2 for lively parabolic hops
+GRAVITY = 720.0              # dots / s^2 for lively parabolic hops
 
 # 11 horizontal peg columns (col index 0..10 -> x = 25..95 in steps of 7).
 # Even rows use columns 1, 3, 5, 7, 9 (5 pegs); odd rows use 0, 2, 4, 6, 8, 10 (6 pegs).
@@ -45,18 +46,19 @@ GRAVITY = 760.0              # dots / s^2 for lively parabolic hops
 COL_MIDI = [67, 69, 71, 74, 76, 79, 81, 83, 86, 88, 91]  # G4 .. G6
 
 # Ten-bar warm G-major / E-minor progression with cello-register bass roots (E2-D3).
+# Every voicing contains the exact chord tones named by its symbol.
 # Tuple format: (label, bass_midi, [pad_voice_midis])
 CHORDS = [
-    ("Gmaj9",  43, [62, 67, 71, 74]),   # Bar 1: G2  | solo gold marble
-    ("Em9",    40, [62, 67, 71, 76]),   # Bar 2: E2  | solo completes
-    ("Cmaj9",  48, [64, 67, 71, 74]),   # Bar 3: C3  | canon enters
-    ("D6/9",   50, [64, 69, 71, 74]),   # Bar 4: D3  | two marbles weaving
-    ("Gmaj9",  43, [62, 67, 71, 74]),   # Bar 5: G2  | three-voice rhythm
-    ("Em9",    40, [62, 67, 71, 76]),   # Bar 6: E2  | cascade opens
-    ("Cmaj9",  48, [64, 67, 71, 74]),   # Bar 7: C3  | full polyrhythmic shower
-    ("Am9",    45, [64, 67, 72, 76]),   # Bar 8: A2  | bright climax
-    ("D9sus4", 50, [64, 67, 72, 74]),   # Bar 9: D3  | thinning back to one
-    ("Gmaj9",  43, [62, 67, 71, 74]),   # Bar 10: G2 | final chime & lift reset
+    ("Gmaj9",  43, [66, 69, 71, 74]),   # Bar 1: G2  | F#4 A4 B4 D5  (solo gold marble)
+    ("Em9",    40, [62, 66, 67, 71]),   # Bar 2: E2  | D4 F#4 G4 B4  (solo completes)
+    ("Cmaj9",  48, [64, 67, 71, 74]),   # Bar 3: C3  | E4 G4 B4 D5   (canon enters)
+    ("D6/9",   50, [64, 66, 69, 71]),   # Bar 4: D3  | E4 F#4 A4 B4  (two marbles weaving)
+    ("Gmaj9",  43, [66, 69, 71, 74]),   # Bar 5: G2  | F#4 A4 B4 D5  (three-voice rhythm)
+    ("Em9",    40, [62, 66, 67, 71]),   # Bar 6: E2  | D4 F#4 G4 B4  (cascade opens)
+    ("Cmaj9",  48, [64, 67, 71, 74]),   # Bar 7: C3  | E4 G4 B4 D5   (full polyrhythmic shower)
+    ("Am9",    45, [60, 64, 67, 71]),   # Bar 8: A2  | C4 E4 G4 B4   (bright climax)
+    ("D9sus4", 50, [64, 67, 72, 74]),   # Bar 9: D3  | E4 G4 C5 D5   (thinning back to one)
+    ("Gmaj9",  43, [66, 69, 71, 74]),   # Bar 10: G2 | F#4 A4 B4 D5  (final chime & lift reset)
 ]
 
 # Five luminous marble finishes: (name, core_rgb, trail_rgb).
