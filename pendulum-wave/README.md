@@ -72,7 +72,7 @@ Simple pendulum period, pendulum waves, a pentatonic scale, polyrhythm, Braille 
 |---|---|
 | Grid | 120 × 44 cells |
 | Loop | 512 frames at 16 fps = 32.0 s |
-| Decoded cells | 120 × 44 × 512 × 5 B = 12.9 MiB (54% of the 24 MiB limit) |
+| Decoded cells | 120 × 44 × 512 × 5 B = 12.9 MiB (54% of the v0.3.1 24 MiB limit) |
 | Audio | 1,536,000 stereo pairs = exactly one loop, 5.9 MiB; mean level about −14 dB, peak about −1.5 dB |
 | Package | about 6.7 MB, 7 files |
 

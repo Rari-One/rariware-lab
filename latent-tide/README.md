@@ -72,7 +72,7 @@ Additive synthesis, band-limited sawtooth waves, detuned chorus, inharmonic part
 | Grid | 60 × 53 cells, 540 × 954 pixels, centered at 2× in the 1080 × 1920 export |
 | Loop | 780 frames at 30 fps = 26.0 s, thirteen bars at 120 BPM |
 | Tower | 32 nodes and 84 edges; every ignition, dissolve and drop on the five-frame triplet grid |
-| Decoded cells | 60 × 53 × 780 × 5 B = 11.8 MiB (49% of the 24 MiB limit) |
+| Decoded cells | 60 × 53 × 780 × 5 B = 11.8 MiB (49% of the v0.3.1 24 MiB limit) |
 | Audio | 1,248,000 stereo pairs = exactly one loop; peak −1 dBFS, average about −13 dBFS |
 | Package | about 7.1 MB, 8 files |
 

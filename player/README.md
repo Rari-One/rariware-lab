@@ -1,8 +1,10 @@
 # RariWare Lab Player
 
-Watch a swallow lift off carbon paper, hear a moon cross a galaxy, or open an experiment of your own. Lab Player is a portable application for Windows x64 and Linux x64. Each artwork brings its own pictures, timing and optional music in a single `.rwl` file. Everything plays offline.
+Watch a swallow lift off carbon paper, hear a moon cross a galaxy, or open an experiment of your own. Lab Player is available as a portable application for Windows x64 and Linux x64, and can also be built from source on macOS. Each artwork brings its own pictures, timing and optional music in a single `.rwl` file. Everything plays offline.
 
 ## Open the player
+
+The published download is v0.3.1. The current repository contains the v0.4 source build, with larger grids, longer loops, optional Ogg Vorbis audio and six additional celestial glyphs. Existing v0.3.1 artworks remain compatible. For newer works that exceed v0.3.1 limits or use Ogg audio, build from source below until v0.4 is released. Neither Python nor an external audio encoder is required to play a packaged artwork. See the [package limits](PACKAGES.md#limits-in-version-1).
 
 Download the [v0.3.1 showcase](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.3.1) for your operating system and its [SHA256SUMS.txt](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.3.1/SHA256SUMS.txt). Each archive contains the player and five artworks. The source archives are for building from code.
 
@@ -103,9 +105,9 @@ Try the [two-frame recipe and package reference](PACKAGES.md), or explore one of
 
 ## Build and share
 
-From the repository root, run `python -I player/build_package.py --check` to validate the packages. The [Lab Player packages workflow](../.github/workflows/packages.yml) also builds packages from bundles and gallery exports, runs Go vet and tests the loader and display behavior. To include locally generated packages in the loader tests, set `RWL_DIR` to their directory before testing. The layout tests use rendered dimensions, so contributors can add portrait works without editing a filename list.
+From the repository root, run `python -I player/build_package.py --check` to validate the packages. The [Lab Player packages workflow](../.github/workflows/packages.yml) also tests the Python checker, builds packages from bundles and gallery exports, runs Go vet and tests the loader and display behavior. The Python checker validates Ogg structure; the player verifies actual decoding and duration. From `player/`, run `go test -count=1 .` to test the committed packages. To include locally generated packages in the loader tests, set `RWL_DIR` to their directory before testing. The layout tests use rendered dimensions, so contributors can add portrait works without editing a filename list.
 
-For a Windows x64 build, install the Go toolchain specified in [go.mod](go.mod). The player uses Ebitengine v2.10.6 for the window, graphics, input and audio, `github.com/jfreymuth/oggvorbis` v1.0.5 (MIT) for pure-Go Ogg Vorbis decoding, and the Go image library (golang.org/x/image v0.48.0) to load the font and draw text. Go downloads missing modules into its cache. For the Windows executable icon, install the build tool once with `go install github.com/akavel/rsrc@v0.10.2` and put the Go binary directory on your PATH. The generation step writes `player/icon_windows_amd64.syso`, which Go links into the executable. From the repository root, run these commands in Windows PowerShell to test the player and write the executable to player/LabPlayer.exe.
+For a Windows x64 build, install the Go toolchain specified in [go.mod](go.mod). The player uses Ebitengine v2.10.6 for the window, graphics, input and audio, `github.com/jfreymuth/oggvorbis` v1.0.5 and `github.com/jfreymuth/vorbis` v1.0.2 (both MIT) for pure-Go Ogg Vorbis decoding, and the Go image library (golang.org/x/image v0.48.0) to load the font and draw text. Go downloads missing modules into its cache. For the Windows executable icon, install the build tool once with `go install github.com/akavel/rsrc@v0.10.2` and put the Go binary directory on your PATH. The generation step writes `player/icon_windows_amd64.syso`, which Go links into the executable. From the repository root, run these commands in Windows PowerShell to test the player and write the executable to player/LabPlayer.exe.
 
 ```powershell
 cd player
@@ -138,7 +140,7 @@ CGO_ENABLED=0 go build -trimpath -o lab-player .
 
 On a MacBook, F11 controls volume and Fn+F11 shows the desktop, so use **Ctrl+Cmd+F** for clean fullscreen. The [packages workflow](../.github/workflows/packages.yml) builds and tests the player on macOS too, and exports a work headless as a smoke test.
 
-The v0.3.1 showcase keeps the five works from v0.3.0. To assemble it, copy `kelp-light/kelp-light.rwl` into the staged `artworks/` folder alongside the four original works. For a portable distribution, put the executable, `artworks/`, the [dependency notices](notices/), the [MIT license](../LICENSE) and the platform’s branding assets in one collection folder. Use a ZIP for Windows and a gzip-compressed tar archive for Linux, with the Linux executable set to mode 0755.
+The v0.3.1 showcase keeps the five works from v0.3.0. To reproduce that collection, copy `kelp-light/kelp-light.rwl` into the staged `artworks/` folder alongside the four original works. For a new portable distribution, select the collection with the maintainer and verify each selected package using the target player. Put the executable, `artworks/`, the [dependency notices](notices/), the [MIT license](../LICENSE) and the platform’s branding assets in one collection folder. Use a ZIP for Windows and a gzip-compressed tar archive for Linux, with the Linux executable set to mode 0755. Provide SHA-256 checksums for the final archives.
 
 The [identity assets](identity/README.md) include the SVG masters, Linux desktop icon and instructions for regenerating the artwork.
 

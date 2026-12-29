@@ -57,7 +57,7 @@ The Minnaert resonance, the Beer–Lambert law, Boyle's law, total internal refl
 |---|---|
 | Grid | 60 × 53 cells, 540 × 954 pixels, exports at exactly 2× to 1080 × 1908 |
 | Loop | 720 frames at 30 fps = 24.0 s, eight bars at 80 BPM |
-| Decoded cells | 60 × 53 × 720 × 5 B = 10.9 MiB (45% of the 24 MiB limit) |
+| Decoded cells | 60 × 53 × 720 × 5 B = 10.9 MiB (45% of the v0.3.1 24 MiB limit) |
 | Audio | 1,152,000 stereo pairs = exactly one loop; peak −1 dBFS, average about −16 dBFS |
 | Package | about 7.8 MB, 8 files |
 

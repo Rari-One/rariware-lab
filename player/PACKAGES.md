@@ -1,5 +1,7 @@
 # Lab Player packages
 
+This reference describes the version 1 package format supported by the v0.4 source build. The published v0.3.1 player has tighter limits and supports PCM audio only; see [Limits in version 1](#limits-in-version-1).
+
 Extract the whole portable release. To try a package once, drop its `.rwl` file onto the open player. To include it every time you launch the player, put it in `artworks/` beside the player executable. At startup the library lists accepted packages in filename order within each group and shows how many files it skipped.
 
 ## Your first two frames
@@ -81,18 +83,42 @@ List source files in desired browsing order under source/. Include applicable no
 
 Up to 128 candidate packages, 24 MiB per archive, 12 regular entries, 64 KiB manifest, 80 UTF-8 bytes per title, up to 160 columns and 120 rows with at most 9,600 cells per frame (`cols × rows ≤ 9,600`), 60 FPS, 1,800 frames and 64 MiB of decoded cells per piece. Up to eight source files of 256 KiB and 12,000 lines each, and 1,024 markers. Unknown format versions are skipped. The loader reads the manifest, listed source, frame data and declared audio directly from the archive.
 
-*(Earlier players such as v0.3.1 enforced 16 MiB archives, 60 rows, 900 frames, 24 MiB decoded cells and 12 MiB PCM-only audio. Packages staying within those bounds continue to open on both versions, and all existing version 1 packages play unchanged on v0.4.)*
+All limits apply together. Decoded cell data is `cols × rows × frames × 5` bytes; the maximum frame count for a given grid is `min(1800, floor(64 × 1024 × 1024 / (cols × rows × 5)))`. The final archive must also fit 24 MiB after compression, including audio, source and notices. A grid or frame count within its individual limit does not guarantee that the package fits.
+
+Earlier players such as v0.3.1 enforced 16 MiB archives, 60 rows, 900 frames, 24 MiB decoded cells and 12 MiB PCM-only audio. Existing packages remain playable on v0.4. To target both versions, stay within the earlier limits, use PCM or silence, and use glyphs supported by both players. The six v0.4 celestial glyphs do not have the same dedicated rendering in older players.
 
 ## Optional sound and source ranges
 
 An artwork can add one stereo track, in either raw PCM or compressed Ogg Vorbis:
 
 - **Raw PCM (`"audio":"audio.pcm"`):** headerless signed little-endian 16-bit PCM, left then right, at 48,000 samples per second per channel. Requires no external encoder and works with standard-library generators.
-- **Ogg Vorbis (`"audio":"audio.ogg"`):** a single unchained 48,000 Hz stereo Ogg Vorbis stream, decoded to PCM at load time. Typically ~9× smaller than raw PCM, making 60-second soundtracks practical to commit alongside the piece. Encode with fixed serial for reproducible builds, e.g. `oggenc --serial 1 -q 6 -o audio.ogg audio.wav` or `ffmpeg -i audio.wav -c:a libvorbis -q:a 6 audio.ogg`. Header packets are capped at 64 KiB each (up to 256 Vorbis comments). `build_package.py --check` verifies Ogg framing, per-page CRC-32 checksums, unchained sequencing, EOS granule count and Vorbis header structure using only the Python standard library; full codebook/bitstream decoding and actual decoded sample count are verified by the player loader (`go test .`).
+- **Ogg Vorbis (`"audio":"audio.ogg"`):** a single unchained 48,000 Hz stereo Ogg Vorbis stream, decoded to PCM at load time. Typically much smaller than raw PCM; the exact saving depends on the soundtrack and encoder settings. Prefer Ogg for long, detailed pieces: 60 seconds of PCM is 11 MiB before ZIP compression, and a detailed piece with about 15 MiB of compressed frames can exceed the 24 MiB archive limit. [Worldseed](../worldseed/) is an example that requires Ogg at its full quality.
 
-In either format, the decoded length must equal exactly one visual loop: `48,000 × frame count ÷ FPS` stereo sample pairs, four bytes per pair, up to 16 MiB decoded (~87 seconds). Bake mixing and the loop seam into the asset. Playback, pause, restart, export (`audio.wav`) and the source timeline share the decoded audio position. Omit `audio` for silent work.
+Encode an already prepared 48 kHz stereo WAV with either command (use the same encoder version and settings for reproducible builds):
+
+```sh
+oggenc --serial 1 -q 6 -o audio.ogg audio.wav
+# Or, with FFmpeg and libvorbis:
+ffmpeg -i audio.wav -map_metadata -1 -c:a libvorbis -q:a 6 \
+  -fflags +bitexact -flags:a +bitexact audio.ogg
+```
+
+The encoded Ogg member must not exceed 16 MiB. Header packets are capped at 64 KiB each (up to 256 Vorbis comments); the player also bounds setup tables and packet counts. Use conventional libvorbis output rather than relying on arbitrary Vorbis encoders. `build_package.py --check` verifies Ogg framing, per-page CRC-32 checksums, unchained sequencing, EOS granule count and header structure using only the Python standard library. This is not a complete decode. Load or export the package with the v0.4 player, or run `go test -count=1 .` from `player/`, to verify actual decoding and sample count.
+
+In either format, the decoded length must equal exactly one visual loop: `48,000 × frame count ÷ FPS` stereo sample pairs (the result must be an integer), four bytes per pair, up to 16 MiB decoded (~87 seconds). Bake mixing and the loop seam into the asset. Playback, pause, restart, export (`audio.wav`) and the source timeline share the decoded audio position. Omit `audio` for silent work.
 
 A source marker may add an inclusive one-based `endLine`, in the same file and at or after `line`. For example, `{"frame":64,"file":"source/score.py","line":31,"endLine":38}` spreads the highlight evenly from line 31 to 38 through the frame before the next marker (or the last frame of the loop). A one-frame interval shows its starting line. Short intervals may skip intermediate lines. Omit endLine for a fixed annotation. Follow uses the middle third of the source pane and yields immediately to manual browsing.
+
+## Landscape grids
+
+Cells are 9 × 18 pixels. These are useful starting grids; the frame and decoded-cell limits give the maxima below. The audio and final archive limits can reduce the practical duration.
+
+| Grid | Frame in pixels | v0.4 maximum at 30 FPS | v0.3.1 maximum at 30 FPS |
+| --- | --- | ---: | ---: |
+| 160 × 45 | 1440 × 810, exact 16:9 | 1,800 frames (60 s) | 699 frames (23.3 s) |
+| 128 × 36 | 1152 × 648, exact 16:9 | 1,800 frames (60 s) | 900 frames (30 s) |
+| 120 × 40 | 1080 × 720, 3:2 | 1,800 frames (60 s) | 900 frames (30 s) |
+| 160 × 60 | 1440 × 1080, 4:3 | 1,398 frames (46.6 s) | 524 frames (17.47 s) |
 
 ## Vertical works for Reels and Shorts
 
@@ -102,14 +128,14 @@ A package can be portrait as well as landscape. Nothing in the format changes: t
 
 A cell is 9 pixels wide and 18 tall, so a 9:16 frame needs about 9 columns for every 8 rows. With the 120-row and 9,600-cell limits, portrait pieces share the same cell budget as landscape:
 
-| Grid | Frame in pixels | Why pick it |
-| --- | --- | --- |
-| 100 × 89 | 900 × 1602, within 0.1% of 9:16 | Maximum HD portrait detail (8,900 cells) |
-| 90 × 80 | 810 × 1440, exact 9:16 | Crisp HD portrait with room for 60 s at 30 fps (61.8 MiB decoded) |
-| 63 × 56 | 567 × 1008, exact 9:16 | Compact portrait compatible with v0.3.1 (at ≤ 900 frames) |
-| 60 × 53 | 540 × 954, within 1% of 9:16 | Exports at exact 2× (1080 × 1908), keeping every cell edge sharp |
+| Grid | Frame in pixels | v0.4 maximum at 30 FPS | Why pick it |
+| --- | --- | ---: | --- |
+| 100 × 89 | 900 × 1602, approximately 9:16 | 1,508 frames (50.27 s) | Detailed portrait (8,900 cells) |
+| 90 × 80 | 810 × 1440, exact 9:16 | 1,800 frames (60 s) | Same 7,200-cell budget as 160 × 45 landscape; 61.8 MiB decoded at 1,800 frames |
+| 63 × 56 | 567 × 1008, exact 9:16 | 1,800 frames (60 s) | Compatible with v0.3.1 at up to 900 frames with its other limits |
+| 60 × 53 | 540 × 954, within 1% of 9:16 | 1,800 frames (60 s) | Exports at exact 2× (1080 × 1908), keeping every cell edge sharp; compatible with v0.3.1 at up to 900 frames with its other limits |
 
-Use **30 frames per second**, the rate both platforms expect. At 30 fps the 1,800-frame limit allows loops up to **60 seconds**. Use `"audio":"audio.ogg"` on longer pieces to keep the `.rwl` archive small.
+Use **30 frames per second** for short-form video. At 30 FPS the frame and decoded-cell limits together allow loops up to **60 seconds**, provided the complete archive fits. Use `"audio":"audio.ogg"` on longer, detailed pieces to keep the `.rwl` archive small.
 
 ### Your first vertical frames
 

@@ -10,7 +10,7 @@ The stereo score runs 30 bars at 120 BPM (`2.0 s` per bar, `30` frames per bar).
 
 Built to explore the ceiling of a version 1 Lab Player package:
 
-| | This piece | Limit |
+| | This piece | v0.3.1 limit |
 | --- | --- | --- |
 | Frames & duration | 900 frames at 15 fps (60.0 s) | 900 frames |
 | Decoded cells | 124 × 45 × 900 (25,110,000 B) | 24 MiB (99.8%) |

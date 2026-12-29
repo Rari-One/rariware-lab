@@ -51,7 +51,7 @@ python pack.py                                # writes kingfisher.rwl
 | millpond | A | A, F#m7, Dadd9, Esus4 |
 | estuary | E♭ | Cm7, A♭maj7, E♭maj7, B♭6 |
 
-To add a key, add a line to `KEYS` near the top of `score.py`. The Lab Player allows at most 900 frames, so at 30 fps a loop can last 30 seconds. If you ask `pack.py` for more, it stops and tells you.
+To add a key, add a line to `KEYS` near the top of `score.py`. This packer retains the v0.3.1 limit of 900 frames, so at 30 fps it can generate a loop up to 30 seconds. If you ask `pack.py` for more, it stops and tells you.
 
 To see one frame in a UTF-8 terminal with 24-bit color, at least 60 × 53:
 
@@ -76,7 +76,7 @@ Fourier series of pulse and triangle waves, band-limiting, additive synthesis, d
 |---|---|
 | Grid | 60 × 53 cells, 540 × 954 pixels, centered at 2× in the 1080 × 1920 export |
 | Loop | 750 frames at 30 fps = 25.0 s, twelve bars at 120 BPM plus a 1 s tail |
-| Decoded cells | 60 × 53 × 750 × 5 B = 11.4 MiB (47% of the 24 MiB limit) |
+| Decoded cells | 60 × 53 × 750 × 5 B = 11.4 MiB (47% of the v0.3.1 24 MiB limit) |
 | Audio | 1,200,000 stereo pairs = exactly one loop; peak −1 dBFS, average about −16 dBFS |
 | Package | about 7.0 MB, 8 files |
 
