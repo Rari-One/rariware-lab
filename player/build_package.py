@@ -75,10 +75,86 @@ MAX_FPS = 60
 MAX_FRAMES = 1800
 MAX_FRAMES_BYTES = 64 << 20
 MAX_AUDIO_BYTES = 16 << 20
+MAX_VORBIS_HEADER_BYTES = 64 << 10
+MAX_VORBIS_COMMENTS = 256
+
+
+def _build_ogg_crc_table():
+    table = []
+    for i in range(256):
+        r = i << 24
+        for _ in range(8):
+            r = ((r << 1) ^ 0x04C11DB7) & 0xFFFFFFFF if (r & 0x80000000) else (r << 1) & 0xFFFFFFFF
+        table.append(r)
+    return tuple(table)
+
+
+OGG_CRC_TABLE = _build_ogg_crc_table()
+
+
+def ogg_page_crc(page):
+    """Compute the unreflected Ogg CRC-32 (polynomial 0x04C11DB7) over one page."""
+    crc = 0
+    table = OGG_CRC_TABLE
+    for i, b in enumerate(page):
+        if 22 <= i < 26:
+            b = 0
+        crc = ((crc << 8) & 0xFFFFFFFF) ^ table[((crc >> 24) ^ b) & 0xFF]
+    return crc
+
+
+def _check_vorbis_ident(packet):
+    if len(packet) != 30 or packet[:7] != b"\x01vorbis":
+        fail("audio.ogg has an invalid Vorbis identification header")
+    vorbis_ver, channels, sample_rate = struct.unpack_from("<IBI", packet, 7)
+    if vorbis_ver != 0:
+        fail("audio.ogg uses an unsupported Vorbis version")
+    if channels != 2 or sample_rate != 48000:
+        fail("audio.ogg must be 48 kHz stereo Vorbis")
+    bs0, bs1 = packet[28] & 0x0F, packet[28] >> 4
+    if bs0 < 6 or bs1 > 13 or bs0 > bs1 or (packet[29] & 1) == 0:
+        fail("audio.ogg has invalid Vorbis block sizes or framing")
+
+
+def _check_vorbis_comment(packet):
+    if len(packet) < 16 or len(packet) > MAX_VORBIS_HEADER_BYTES or packet[:7] != b"\x03vorbis":
+        fail("audio.ogg has an invalid or oversized Vorbis comment header")
+    pos = 7
+    (vendor_len,) = struct.unpack_from("<I", packet, pos)
+    pos += 4
+    if vendor_len > len(packet) - pos:
+        fail("audio.ogg vendor string length exceeds packet bounds")
+    pos += vendor_len
+    if pos + 4 > len(packet):
+        fail("audio.ogg comment header truncated before comment count")
+    (num_comments,) = struct.unpack_from("<I", packet, pos)
+    pos += 4
+    if num_comments > MAX_VORBIS_COMMENTS:
+        fail(f"audio.ogg exceeds {MAX_VORBIS_COMMENTS} Vorbis comments")
+    for _ in range(num_comments):
+        if pos + 4 > len(packet):
+            fail("audio.ogg comment header truncated")
+        (c_len,) = struct.unpack_from("<I", packet, pos)
+        pos += 4
+        if c_len > len(packet) - pos:
+            fail("audio.ogg comment entry exceeds packet bounds")
+        pos += c_len
+    if pos >= len(packet) or (packet[pos] & 1) == 0:
+        fail("audio.ogg comment header missing framing bit")
 
 
 def check_ogg_vorbis(data, expected_samples):
-    """Validate a single-stream 48 kHz stereo Ogg Vorbis file using stdlib only."""
+    """Validate Ogg container & Vorbis header structure using stdlib only.
+
+    Structural checks performed here (mirroring player/ogg.go): Ogg page framing,
+    per-page CRC-32 checksums, unchained single-stream sequencing, packet lacing,
+    EOS granule position matching the loop, and all three Vorbis header packets
+    (identification parameters, comment metadata bounds, and setup header cap).
+
+    Checks that require full Vorbis bitstream decoding (codebook/floor/residue
+    setup validation, audio packet integrity, and actual decoded sample count)
+    are enforced by the Go player loader (`player/ogg.go`, run by `go test .`).
+    """
     if len(data) < 58 or data[:4] != b"OggS":
         fail("audio.ogg is not an Ogg stream")
     offset = 0
@@ -86,6 +162,9 @@ def check_ogg_vorbis(data, expected_samples):
     saw_eos = False
     last_granule = None
     page_index = 0
+    in_packet = False
+    headers = []
+    cur_packet = bytearray()
     while offset < len(data):
         if saw_eos:
             fail("audio.ogg contains trailing data after end of stream")
@@ -94,34 +173,69 @@ def check_ogg_vorbis(data, expected_samples):
         version, header_type = data[offset + 4], data[offset + 5]
         if version != 0:
             fail("audio.ogg uses an unsupported Ogg version")
-        granule, page_serial, _seq, _crc, nseg = struct.unpack_from("<qIIIB", data, offset + 6)
+        if header_type & ~0x07:
+            fail("audio.ogg has invalid Ogg page flags")
+        granule, page_serial, page_seq, want_crc, nseg = struct.unpack_from("<qIIIB", data, offset + 6)
         table_end = offset + 27 + nseg
         if table_end > len(data):
             fail("audio.ogg has a truncated segment table")
-        body_len = sum(data[offset + 27:table_end])
+        segments = data[offset + 27:table_end]
         body_start = table_end
-        body_end = body_start + body_len
+        body_end = body_start + sum(segments)
         if body_end > len(data):
             fail("audio.ogg has a truncated page body")
+        if ogg_page_crc(data[offset:body_end]) != want_crc:
+            fail(f"audio.ogg page {page_index} has an invalid CRC checksum")
+
+        continued = bool(header_type & 0x01)
+        bos = bool(header_type & 0x02)
+        eos = bool(header_type & 0x04)
+
         if page_index == 0:
-            if not (header_type & 0x02):
-                fail("audio.ogg first page missing BOS flag")
+            if not bos or continued or eos:
+                fail("audio.ogg first page has invalid header flags")
             serial = page_serial
-            if body_len < 30 or data[body_start:body_start + 7] != b"\x01vorbis":
-                fail("audio.ogg is not a Vorbis stream")
-            vorbis_ver, channels, sample_rate = struct.unpack_from("<IBI", data, body_start + 7)
-            if vorbis_ver != 0 or channels != 2 or sample_rate != 48000:
-                fail("audio.ogg must be 48 kHz stereo Vorbis")
         else:
-            if page_serial != serial or (header_type & 0x02):
+            if bos or page_serial != serial:
                 fail("audio.ogg must be a single unchained Vorbis stream")
-        if header_type & 0x04:
+            if continued != in_packet:
+                fail("audio.ogg packet continuation flag mismatch")
+        if page_seq != page_index:
+            fail("audio.ogg page sequence mismatch")
+
+        seg_off = body_start
+        for seg in segments:
+            if len(headers) < 3:
+                if len(cur_packet) + seg > MAX_VORBIS_HEADER_BYTES:
+                    fail(f"audio.ogg Vorbis header exceeds {MAX_VORBIS_HEADER_BYTES >> 10} KiB limit")
+                cur_packet += data[seg_off:seg_off + seg]
+            seg_off += seg
+            if seg < 255:
+                in_packet = False
+                if len(headers) < 3:
+                    headers.append(bytes(cur_packet))
+                    cur_packet = bytearray()
+            else:
+                in_packet = True
+
+        if page_index == 0 and (len(headers) != 1 or in_packet):
+            fail("audio.ogg identification header must occupy page 0 alone")
+        if eos:
+            if in_packet:
+                fail("audio.ogg ends with an incomplete packet")
             saw_eos = True
             last_granule = granule
         offset = body_end
         page_index += 1
-    if not saw_eos or last_granule != expected_samples:
+
+    if not saw_eos or len(headers) < 3:
+        fail("audio.ogg is incomplete or missing Vorbis headers")
+    if last_granule != expected_samples:
         fail(f"audio.ogg must decode to exactly {expected_samples} stereo samples (one visual loop)")
+    _check_vorbis_ident(headers[0])
+    _check_vorbis_comment(headers[1])
+    if len(headers[2]) < 8 or len(headers[2]) > MAX_VORBIS_HEADER_BYTES or headers[2][:7] != b"\x05vorbis":
+        fail("audio.ogg has an invalid or oversized Vorbis setup header")
 
 
 def check_package(path):

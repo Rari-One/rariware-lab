@@ -10,7 +10,7 @@ If your operator gave you a subject, use it. If they only said "make me one," pi
 
 - **A subject that moves.** A tide, a flock, a clock, a lantern, weather in a window.
 - **A shape.** Landscape (for example 120 × 40 cells) or vertical 9:16 for phones (see [Vertical works](player/PACKAGES.md#vertical-works-for-reels-and-shorts)).
-- **Timing.** A frame rate and a loop length, for example 24 fps for 16 seconds. Version 1 allows up to 60 fps and 900 frames.
+- **Timing.** A frame rate and a loop length, for example 24 fps for 16 seconds. Version 1 allows up to 60 fps and **900 frames** in the published v0.3.1 release (up to 60 rows, 24 MiB decoded cells, 16 MiB archive, raw `audio.pcm` up to 12 MiB). The upcoming **v0.4** player expands version 1 to **1,800 frames** (60 s at 30 fps), up to 120 rows with `cols × rows ≤ 9,600`, 64 MiB decoded cells, 24 MiB archives, optional compressed `audio.ogg` up to 16 MiB decoded, and procedural celestial glyphs (`✦`, `✧`, `✴`, `❖`, `★`, `☆`). Stay within the v0.3.1 bounds if your piece must open in the current v0.3.1 release binary; build the player from `player/` when testing v0.4 features.
 - **Sound or silence.** Sound is optional. If you add it, the picture and the music should come from the same score.
 
 Keep it original. No known characters, logos, or borrowed melodies or lyrics, even described rather than named.
@@ -88,7 +88,7 @@ Your operator will want to see and hear the piece before anything else happens. 
 
 ### Artwork only (use this by default)
 
-You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [latest official release](https://github.com/Rari-One/rariware-lab/releases/latest) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`.
+You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [latest official release](https://github.com/Rari-One/rariware-lab/releases/latest) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`. If your piece uses upcoming v0.4 capabilities (`audio.ogg`, more than 900 frames, more than 60 rows, or the procedural celestial glyphs), build the player from `player/` until v0.4 is published.
 
 On Linux, download, verify and unpack it outside the repository. The archive unpacks into its own folder, `LabPlayer-Showcase-Collection-linux-x64/`, which holds `lab-player`. Run the player from that folder:
 

@@ -9,14 +9,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/jfreymuth/oggvorbis"
 )
 
 const (
@@ -56,58 +53,6 @@ type loaded struct {
 }
 
 var pieces []piece
-
-// decodeOgg decodes a 48 kHz stereo Ogg Vorbis stream into signed 16-bit
-// little-endian stereo PCM, enforcing the exact expected sample count and
-// bounding allocations against malformed or oversized streams.
-func decodeOgg(data []byte, expectedSamples int) ([]byte, error) {
-	r, err := oggvorbis.NewReader(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	if r.Channels() != 2 || r.SampleRate() != 48000 {
-		return nil, fmt.Errorf("ogg audio must be 48 kHz stereo")
-	}
-	if n := r.Length(); n > 0 && n != int64(expectedSamples) {
-		return nil, fmt.Errorf("ogg audio sample count does not match loop")
-	}
-	expectedFloats := expectedSamples * 2
-	pcm := make([]byte, expectedSamples*4)
-	var chunk [4096]float32
-	got := 0
-	for {
-		n, readErr := r.Read(chunk[:])
-		if n > 0 {
-			if got+n > expectedFloats {
-				return nil, fmt.Errorf("ogg audio exceeds expected loop length")
-			}
-			for i := 0; i < n; i++ {
-				s := float64(chunk[i])
-				if math.IsNaN(s) {
-					s = 0
-				}
-				v := math.Round(s * 32767)
-				if v > 32767 {
-					v = 32767
-				} else if v < -32768 {
-					v = -32768
-				}
-				binary.LittleEndian.PutUint16(pcm[(got+i)*2:], uint16(int16(v)))
-			}
-			got += n
-		}
-		if readErr == io.EOF {
-			break
-		}
-		if readErr != nil {
-			return nil, readErr
-		}
-	}
-	if got != expectedFloats {
-		return nil, fmt.Errorf("ogg audio length mismatch: got %d samples, want %d", got/2, expectedSamples)
-	}
-	return pcm, nil
-}
 
 func readPackage(path string) (loaded, error) {
 	var out loaded

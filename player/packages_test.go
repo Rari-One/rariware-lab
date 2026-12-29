@@ -359,3 +359,218 @@ func TestProceduralCelestialGlyphs(t *testing.T) {
 	}
 }
 
+func makeOggPage(headerType byte, granule int64, serial, seq uint32, packets [][]byte) []byte {
+	var segs []byte
+	var body []byte
+	for _, pkt := range packets {
+		rem := pkt
+		for len(rem) >= 255 {
+			segs = append(segs, 255)
+			body = append(body, rem[:255]...)
+			rem = rem[255:]
+		}
+		segs = append(segs, byte(len(rem)))
+		body = append(body, rem...)
+	}
+	page := make([]byte, 27+len(segs)+len(body))
+	copy(page[0:4], "OggS")
+	page[4] = 0
+	page[5] = headerType
+	binary.LittleEndian.PutUint64(page[6:14], uint64(granule))
+	binary.LittleEndian.PutUint32(page[14:18], serial)
+	binary.LittleEndian.PutUint32(page[18:22], seq)
+	page[26] = byte(len(segs))
+	copy(page[27:], segs)
+	copy(page[27+len(segs):], body)
+	binary.LittleEndian.PutUint32(page[22:26], oggPageCRC(page))
+	return page
+}
+
+func validVorbisIdentPacket() []byte {
+	p := make([]byte, 30)
+	copy(p[0:7], "\x01vorbis")
+	binary.LittleEndian.PutUint32(p[7:11], 0)     // version
+	p[11] = 2                                     // stereo
+	binary.LittleEndian.PutUint32(p[12:16], 48000) // 48 kHz
+	p[28] = (11 << 4) | 8                         // blocksize0=256, blocksize1=2048
+	p[29] = 1                                     // framing
+	return p
+}
+
+func validVorbisCommentPacket() []byte {
+	p := make([]byte, 7+4+4+1)
+	copy(p[0:7], "\x03vorbis")
+	// vendor_len=0, num_comments=0, framing=1
+	p[15] = 1
+	return p
+}
+
+func makeCraftedOgg(ident, comment, setup []byte, granule int64) []byte {
+	var out []byte
+	out = append(out, makeOggPage(0x02, 0, 1, 0, [][]byte{ident})...)
+	out = append(out, makeOggPage(0x00, 0, 1, 1, [][]byte{comment, setup})...)
+	out = append(out, makeOggPage(0x04, granule, 1, 2, [][]byte{{0x00}})...)
+	return out
+}
+
+func makeOversizedCommentOgg(commentSize int, granule int64) []byte {
+	comment := make([]byte, commentSize)
+	copy(comment[0:7], "\x03vorbis")
+	binary.LittleEndian.PutUint32(comment[7:11], uint32(commentSize-16))
+	comment[commentSize-1] = 1
+	setup := append([]byte("\x05vorbis"), make([]byte, 8)...)
+
+	var out []byte
+	out = append(out, makeOggPage(0x02, 0, 1, 0, [][]byte{validVorbisIdentPacket()})...)
+	// Split the oversized comment across valid-CRC Ogg pages using continuation lacing.
+	const maxPagePayload = 255 * 250
+	seq := uint32(1)
+	for off := 0; off < len(comment); {
+		end := off + maxPagePayload
+		continued := byte(0)
+		if off > 0 {
+			continued = 0x01
+		}
+		if end < len(comment) {
+			chunk := comment[off:end]
+			segs := make([]byte, 250)
+			for i := range segs {
+				segs[i] = 255
+			}
+			page := make([]byte, 27+len(segs)+len(chunk))
+			copy(page[0:4], "OggS")
+			page[5] = continued
+			binary.LittleEndian.PutUint32(page[14:18], 1)
+			binary.LittleEndian.PutUint32(page[18:22], seq)
+			page[26] = byte(len(segs))
+			copy(page[27:], segs)
+			copy(page[27+len(segs):], chunk)
+			binary.LittleEndian.PutUint32(page[22:26], oggPageCRC(page))
+			out = append(out, page...)
+		} else {
+			out = append(out, makeOggPage(continued, 0, 1, seq, [][]byte{comment[off:], setup})...)
+		}
+		off = end
+		seq++
+	}
+	out = append(out, makeOggPage(0x04, granule, 1, seq, [][]byte{{0x00}})...)
+	return out
+}
+
+func TestOggMalformedHeadersAndMetadata(t *testing.T) {
+	validOgg, err := base64.StdEncoding.DecodeString(testOgg48kStereo3Frames)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Corrupted Ogg page CRC checksum (single-bit flip in payload).
+	badCRC := append([]byte(nil), validOgg...)
+	badCRC[len(badCRC)-1] ^= 0x01
+
+	// 2. Oversized comment count bomb (0x7fffffff would allocate ~34 GiB if unchecked).
+	commentCountBomb := make([]byte, 16)
+	copy(commentCountBomb[0:7], "\x03vorbis")
+	binary.LittleEndian.PutUint32(commentCountBomb[11:15], 0x7fffffff)
+	commentCountBomb[15] = 1
+	setupStub := append([]byte("\x05vorbis"), make([]byte, 8)...)
+
+	// 3. Oversized vendor length exceeding packet bounds.
+	vendorLenBomb := make([]byte, 16)
+	copy(vendorLenBomb[0:7], "\x03vorbis")
+	binary.LittleEndian.PutUint32(vendorLenBomb[7:11], 0x7fffffff)
+	vendorLenBomb[15] = 1
+
+	// 4. Oversized comment packet (> 64 KiB across multiple pages).
+	oversizedCommentOgg := makeOversizedCommentOgg(maxVorbisHeaderBytes+1024, 4800)
+
+	// 5. Invalid Vorbis identification header (blocksize0 > blocksize1).
+	badBlockIdent := validVorbisIdentPacket()
+	badBlockIdent[28] = (7 << 4) | 11 // bs0=11 > bs1=7
+
+	// 6. Codebook setup bomb: numEntries=0 (uint32 wrap 0*2-2 in decoder).
+	zeroEntrySetup := []byte{'\x05', 'v', 'o', 'r', 'b', 'i', 's', 0x00, 0x42, 0x43, 0x56, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00}
+
+	// 7. Codebook setup bomb: huge numEntries (1,000,000) * dimensions (256).
+	hugeCodebookSetup := []byte{'\x05', 'v', 'o', 'r', 'b', 'i', 's', 0x00, 0x42, 0x43, 0x56, 0x00, 0x01, 0x40, 0x42, 0x0f, 0x00}
+
+	// 8. Chained Ogg stream (two concatenated valid streams).
+	chainedOgg := append(append([]byte(nil), validOgg...), validOgg...)
+
+	cases := []struct {
+		name string
+		data []byte
+	}{
+		{"bad-crc", badCRC},
+		{"comment-count-bomb", makeCraftedOgg(validVorbisIdentPacket(), commentCountBomb, setupStub, 4800)},
+		{"vendor-length-bomb", makeCraftedOgg(validVorbisIdentPacket(), vendorLenBomb, setupStub, 4800)},
+		{"oversized-comment-packet", oversizedCommentOgg},
+		{"invalid-ident-blocksize", makeCraftedOgg(badBlockIdent, validVorbisCommentPacket(), setupStub, 4800)},
+		{"codebook-zero-entries", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), zeroEntrySetup, 4800)},
+		{"codebook-huge-entries", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), hugeCodebookSetup, 4800)},
+		{"chained-stream", chainedOgg},
+	}
+
+	m := manifest{
+		Version: 1, Title: "Bad Ogg", Cols: 4, Rows: 4,
+		FPS: 30, Frames: 3, Background: "#080b14", Audio: "audio.ogg",
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := writeTestRWL(t, m, blankFrames(4, 4, 3, ' '), map[string][]byte{"audio.ogg": tc.data})
+			if _, err := readPackage(p); err == nil {
+				t.Fatalf("expected error for %s, got nil", tc.name)
+			}
+		})
+	}
+}
+
+func TestDiscoverRejectsMalformedOgg(t *testing.T) {
+	validOgg, err := base64.StdEncoding.DecodeString(testOgg48kStereo3Frames)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badCRC := append([]byte(nil), validOgg...)
+	badCRC[len(badCRC)-1] ^= 0x01
+
+	commentBomb := make([]byte, 16)
+	copy(commentBomb[0:7], "\x03vorbis")
+	binary.LittleEndian.PutUint32(commentBomb[11:15], 0x7fffffff)
+	commentBomb[15] = 1
+	setupStub := append([]byte("\x05vorbis"), make([]byte, 8)...)
+	zeroEntrySetup := []byte{'\x05', 'v', 'o', 'r', 'b', 'i', 's', 0x00, 0x42, 0x43, 0x56, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00}
+
+	dir := t.TempDir()
+	writeInto := func(filename, title string, oggData []byte) {
+		m := manifest{
+			Version: 1, Title: title, Cols: 4, Rows: 4,
+			FPS: 30, Frames: 3, Background: "#080b14", Audio: "audio.ogg",
+		}
+		src := writeTestRWL(t, m, blankFrames(4, 4, 3, ' '), map[string][]byte{"audio.ogg": oggData})
+		data, e := os.ReadFile(src)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e := os.WriteFile(filepath.Join(dir, filename), data, 0o600); e != nil {
+			t.Fatal(e)
+		}
+	}
+
+	writeInto("01-valid.rwl", "Valid Ogg", validOgg)
+	writeInto("02-bad-crc.rwl", "Bad CRC", badCRC)
+	writeInto("03-comment-bomb.rwl", "Comment Bomb", makeCraftedOgg(validVorbisIdentPacket(), commentBomb, setupStub, 4800))
+	writeInto("04-codebook-bomb.rwl", "Codebook Bomb", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), zeroEntrySetup, 4800))
+
+	saved := pieces
+	pieces = nil
+	t.Cleanup(func() { pieces = saved })
+
+	skipped, err := discover(dir)
+	if err != nil {
+		t.Fatalf("discover failed: %v", err)
+	}
+	if skipped != 3 || len(pieces) != 1 || pieces[0].name != "Valid Ogg" {
+		t.Fatalf("discover got skipped=%d pieces=%d (%+v), want skipped=3 and 1 valid piece", skipped, len(pieces), pieces)
+	}
+}
+
+
