@@ -65,18 +65,191 @@ def valid_member_name(name):
 
 # ---------------------------------------------------------------- checking
 
+MAX_ARCHIVE_BYTES = 24 << 20
+MAX_ENTRIES = 12
+MAX_MANIFEST_SIZE = 65536
+MAX_COLS = 160
+MAX_ROWS = 120
+MAX_CELLS = 9600
+MAX_FPS = 60
+MAX_FRAMES = 1800
+MAX_FRAMES_BYTES = 64 << 20
+MAX_AUDIO_BYTES = 16 << 20
+MAX_VORBIS_HEADER_BYTES = 64 << 10
+MAX_VORBIS_COMMENTS = 256
+
+
+def _build_ogg_crc_table():
+    table = []
+    for i in range(256):
+        r = i << 24
+        for _ in range(8):
+            r = ((r << 1) ^ 0x04C11DB7) & 0xFFFFFFFF if (r & 0x80000000) else (r << 1) & 0xFFFFFFFF
+        table.append(r)
+    return tuple(table)
+
+
+OGG_CRC_TABLE = _build_ogg_crc_table()
+
+
+def ogg_page_crc(page):
+    """Compute the unreflected Ogg CRC-32 (polynomial 0x04C11DB7) over one page."""
+    crc = 0
+    table = OGG_CRC_TABLE
+    for i, b in enumerate(page):
+        if 22 <= i < 26:
+            b = 0
+        crc = ((crc << 8) & 0xFFFFFFFF) ^ table[((crc >> 24) ^ b) & 0xFF]
+    return crc
+
+
+def _check_vorbis_ident(packet):
+    if len(packet) != 30 or packet[:7] != b"\x01vorbis":
+        fail("audio.ogg has an invalid Vorbis identification header")
+    vorbis_ver, channels, sample_rate = struct.unpack_from("<IBI", packet, 7)
+    if vorbis_ver != 0:
+        fail("audio.ogg uses an unsupported Vorbis version")
+    if channels != 2 or sample_rate != 48000:
+        fail("audio.ogg must be 48 kHz stereo Vorbis")
+    bs0, bs1 = packet[28] & 0x0F, packet[28] >> 4
+    if bs0 < 6 or bs1 > 13 or bs0 > bs1 or (packet[29] & 1) == 0:
+        fail("audio.ogg has invalid Vorbis block sizes or framing")
+
+
+def _check_vorbis_comment(packet):
+    if len(packet) < 16 or len(packet) > MAX_VORBIS_HEADER_BYTES or packet[:7] != b"\x03vorbis":
+        fail("audio.ogg has an invalid or oversized Vorbis comment header")
+    pos = 7
+    (vendor_len,) = struct.unpack_from("<I", packet, pos)
+    pos += 4
+    if vendor_len > len(packet) - pos:
+        fail("audio.ogg vendor string length exceeds packet bounds")
+    pos += vendor_len
+    if pos + 4 > len(packet):
+        fail("audio.ogg comment header truncated before comment count")
+    (num_comments,) = struct.unpack_from("<I", packet, pos)
+    pos += 4
+    if num_comments > MAX_VORBIS_COMMENTS:
+        fail(f"audio.ogg exceeds {MAX_VORBIS_COMMENTS} Vorbis comments")
+    for _ in range(num_comments):
+        if pos + 4 > len(packet):
+            fail("audio.ogg comment header truncated")
+        (c_len,) = struct.unpack_from("<I", packet, pos)
+        pos += 4
+        if c_len > len(packet) - pos:
+            fail("audio.ogg comment entry exceeds packet bounds")
+        pos += c_len
+    if pos >= len(packet) or (packet[pos] & 1) == 0:
+        fail("audio.ogg comment header missing framing bit")
+
+
+def check_ogg_vorbis(data, expected_samples):
+    """Validate Ogg container & Vorbis header structure using stdlib only.
+
+    Structural checks performed here (mirroring player/ogg.go): Ogg page framing,
+    per-page CRC-32 checksums, unchained single-stream sequencing, packet lacing,
+    EOS granule position matching the loop, and all three Vorbis header packets
+    (identification parameters, comment metadata bounds, and setup header cap).
+
+    Checks that require full Vorbis bitstream decoding (codebook/floor/residue
+    setup validation, audio packet integrity, and actual decoded sample count)
+    are enforced by the Go player loader (`player/ogg.go`, run by `go test .`).
+    """
+    if len(data) < 58 or data[:4] != b"OggS":
+        fail("audio.ogg is not an Ogg stream")
+    offset = 0
+    serial = None
+    saw_eos = False
+    last_granule = None
+    page_index = 0
+    in_packet = False
+    headers = []
+    cur_packet = bytearray()
+    while offset < len(data):
+        if saw_eos:
+            fail("audio.ogg contains trailing data after end of stream")
+        if offset + 27 > len(data) or data[offset:offset + 4] != b"OggS":
+            fail("audio.ogg has a malformed Ogg page header")
+        version, header_type = data[offset + 4], data[offset + 5]
+        if version != 0:
+            fail("audio.ogg uses an unsupported Ogg version")
+        if header_type & ~0x07:
+            fail("audio.ogg has invalid Ogg page flags")
+        granule, page_serial, page_seq, want_crc, nseg = struct.unpack_from("<qIIIB", data, offset + 6)
+        table_end = offset + 27 + nseg
+        if table_end > len(data):
+            fail("audio.ogg has a truncated segment table")
+        segments = data[offset + 27:table_end]
+        body_start = table_end
+        body_end = body_start + sum(segments)
+        if body_end > len(data):
+            fail("audio.ogg has a truncated page body")
+        if ogg_page_crc(data[offset:body_end]) != want_crc:
+            fail(f"audio.ogg page {page_index} has an invalid CRC checksum")
+
+        continued = bool(header_type & 0x01)
+        bos = bool(header_type & 0x02)
+        eos = bool(header_type & 0x04)
+
+        if page_index == 0:
+            if not bos or continued or eos:
+                fail("audio.ogg first page has invalid header flags")
+            serial = page_serial
+        else:
+            if bos or page_serial != serial:
+                fail("audio.ogg must be a single unchained Vorbis stream")
+            if continued != in_packet:
+                fail("audio.ogg packet continuation flag mismatch")
+        if page_seq != page_index:
+            fail("audio.ogg page sequence mismatch")
+
+        seg_off = body_start
+        for seg in segments:
+            if len(headers) < 3:
+                if len(cur_packet) + seg > MAX_VORBIS_HEADER_BYTES:
+                    fail(f"audio.ogg Vorbis header exceeds {MAX_VORBIS_HEADER_BYTES >> 10} KiB limit")
+                cur_packet += data[seg_off:seg_off + seg]
+            seg_off += seg
+            if seg < 255:
+                in_packet = False
+                if len(headers) < 3:
+                    headers.append(bytes(cur_packet))
+                    cur_packet = bytearray()
+            else:
+                in_packet = True
+
+        if page_index == 0 and (len(headers) != 1 or in_packet):
+            fail("audio.ogg identification header must occupy page 0 alone")
+        if eos:
+            if in_packet:
+                fail("audio.ogg ends with an incomplete packet")
+            saw_eos = True
+            last_granule = granule
+        offset = body_end
+        page_index += 1
+
+    if not saw_eos or len(headers) < 3:
+        fail("audio.ogg is incomplete or missing Vorbis headers")
+    if last_granule != expected_samples:
+        fail(f"audio.ogg must decode to exactly {expected_samples} stereo samples (one visual loop)")
+    _check_vorbis_ident(headers[0])
+    _check_vorbis_comment(headers[1])
+    if len(headers[2]) < 8 or len(headers[2]) > MAX_VORBIS_HEADER_BYTES or headers[2][:7] != b"\x05vorbis":
+        fail("audio.ogg has an invalid or oversized Vorbis setup header")
+
+
 def check_package(path):
     """Apply the Lab Player loader's rules (player/packages.go) to a .rwl file."""
     path = Path(path)
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > 16 << 20:
-        fail("package missing, not a regular file, or larger than 16 MiB")
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_ARCHIVE_BYTES:
+        fail("package missing, not a regular file, or larger than 24 MiB")
     try:
         archive = zipfile.ZipFile(path)
     except zipfile.BadZipFile:
         fail("not a ZIP archive")
     with archive:
         infos = archive.infolist()
-        if len(infos) > 12:
+        if len(infos) > MAX_ENTRIES:
             fail("more than 12 entries")
         files = {}
         for info in infos:
@@ -91,7 +264,7 @@ def check_package(path):
             return archive.read(info)
 
         try:
-            m = json.loads(read("manifest.json", 65536))
+            m = json.loads(read("manifest.json", MAX_MANIFEST_SIZE))
         except ValueError:
             fail("manifest.json is not valid JSON")
         if not isinstance(m, dict):
@@ -104,7 +277,9 @@ def check_package(path):
             fail("manifest version must be 1")
         if not isinstance(title, str) or len(title.encode()) > 80 or not title.strip() or is_control(title):
             fail("title must be 1-80 bytes of printable text")
-        if not (1 <= m["cols"] <= 160 and 1 <= m["rows"] <= 60 and 1 <= m["fps"] <= 60 and 1 <= m["frames"] <= 900):
+        if not (1 <= m["cols"] <= MAX_COLS and 1 <= m["rows"] <= MAX_ROWS
+                and m["cols"] * m["rows"] <= MAX_CELLS
+                and 1 <= m["fps"] <= MAX_FPS and 1 <= m["frames"] <= MAX_FRAMES):
             fail("cols, rows, fps or frames outside player limits")
         sources = m.get("sources") or []
         markers = m.get("markers") or []
@@ -115,8 +290,8 @@ def check_package(path):
             fail("background must be six hexadecimal digits")
 
         size = m["cols"] * m["rows"] * m["frames"] * 5
-        if size > 24 << 20:
-            fail("decoded frames exceed 24 MiB")
+        if size > MAX_FRAMES_BYTES:
+            fail("decoded frames exceed 64 MiB")
         raw = read("frames.bin", size)
         if len(raw) != size:
             fail(f"frames.bin is {len(raw)} bytes; expected {size}")
@@ -126,16 +301,20 @@ def check_package(path):
 
         audio = m.get("audio") or ""
         if audio:
-            if audio != "audio.pcm":
-                fail('audio must be "audio.pcm"')
+            if audio not in ("audio.pcm", "audio.ogg"):
+                fail('audio must be "audio.pcm" or "audio.ogg"')
             samples = 48000 * m["frames"]
             if samples % m["fps"]:
                 fail("audio length cannot match the loop exactly at this frame rate")
-            length = samples // m["fps"] * 4
-            if length > 12 << 20:
-                fail("audio exceeds 12 MiB")
-            if len(read("audio.pcm", length)) != length:
-                fail(f"audio.pcm must be exactly {length} bytes (one visual loop)")
+            expected_samples = samples // m["fps"]
+            length = expected_samples * 4
+            if length > MAX_AUDIO_BYTES:
+                fail("decoded audio exceeds 16 MiB")
+            if audio == "audio.pcm":
+                if len(read("audio.pcm", length)) != length:
+                    fail(f"audio.pcm must be exactly {length} bytes (one visual loop)")
+            else:
+                check_ogg_vorbis(read("audio.ogg", MAX_AUDIO_BYTES), expected_samples)
 
         counts = {}
         for s in sources:
@@ -231,8 +410,11 @@ def bundle_members(folder):
         fail("rwl/ needs frames.bin or frames.json")
     members = {"manifest.json": json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode(),
                "frames.bin": frames}
-    if manifest.get("audio"):
-        members["audio.pcm"] = local_file(bundle, "audio.pcm").read_bytes()
+    audio = manifest.get("audio")
+    if audio:
+        if audio not in ("audio.pcm", "audio.ogg"):
+            fail('audio must be "audio.pcm" or "audio.ogg"')
+        members[audio] = local_file(bundle, audio).read_bytes()
     for entry in manifest.get("sources") or []:
         if not isinstance(entry, str) or not entry.startswith("source/") or entry.count("/") != 1:
             fail(f"sources must look like source/NAME, got {entry!r}")

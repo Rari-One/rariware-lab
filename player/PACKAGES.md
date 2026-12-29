@@ -54,7 +54,7 @@ my-piece/
   NOTICE.txt             optional; otherwise the repository LICENSE is included
   rwl/manifest.json      a version 1 manifest, described below
   rwl/frames.json        frames as text, or rwl/frames.bin in the binary layout below
-  rwl/audio.pcm          only if the manifest declares "audio"
+  rwl/audio.pcm          or rwl/audio.ogg, only if the manifest declares "audio"
 ```
 
 `frames.json` uses the gallery text format: `{"format":"rariware-lab-frames","cols":…,"rows":…,"palette":["#rrggbb",…],"frames":[…],"colors":[…]}`. Each frame is one string of `rows` lines joined by `\n`, each exactly `cols` characters wide. Each entry in `colors` has the same shape, with one base-36 digit (`0`–`9`, `a`–`z`) per cell choosing a palette color. Listed sources are read from `rwl/source/` first, then from the experiment directory.
@@ -73,17 +73,24 @@ Example manifest for a two-frame piece with a source annotation:
 {"version":1,"title":"Two dots","cols":2,"rows":1,"fps":1,"frames":2,"background":"#101418","sources":["source/dots.c"],"markers":[{"frame":0,"file":"source/dots.c","line":1}]}
 ```
 
-Write frames in playback order. Each cell occupies exactly five bytes: a little-endian unsigned 16-bit Unicode character followed by red, green and blue bytes (0–255). Walk left to right, top to bottom, with no row separators or padding. For a space in white, write 20 00 FF FF FF in hex. Use single-cell printable BMP characters. Braille and fractional blocks have dedicated drawing rules; other characters use the bundled JetBrains Mono face. Each cell has a 9:18 aspect ratio. The player loops frames at the declared FPS.
+Write frames in playback order. Each cell occupies exactly five bytes: a little-endian unsigned 16-bit Unicode character followed by red, green and blue bytes (0–255). Walk left to right, top to bottom, with no row separators or padding. For a space in white, write 20 00 FF FF FF in hex. Use single-cell printable BMP characters. Braille, vertical fractional blocks (`▁`–`█`, `▀`), and six celestial symbols (`✦`, `✧`, `✴`, `❖`, `★`, `☆`) have dedicated drawing rules; other characters use the bundled JetBrains Mono face. Each cell has a 9:18 aspect ratio. The player loops frames at the declared FPS.
 
 List source files in desired browsing order under source/. Include applicable notices. Markers are optional editorial annotations. Each marker begins at its zero-based frame and stays active up to the next marker or loop end. Use strictly increasing frame numbers, exact listed source paths, and one-based line numbers. For a work with markers, Follow starts on. Click a timeline tick to see the frame and source line together. Scrolling the source or switching files returns you to manual browsing. The player displays the source as text.
 
 ## Limits in version 1
 
-Up to 128 candidate packages, 16 MiB per archive, 12 regular entries, 64 KiB manifest, 80 UTF-8 bytes per title, 160 columns, 60 rows, 60 FPS, 900 frames and 24 MiB of decoded cells per piece. Up to eight source files of 256 KiB and 12,000 lines each, and 1,024 markers. Unknown format versions are skipped. The loader reads the manifest, listed source, frame data and declared audio directly from the archive.
+Up to 128 candidate packages, 24 MiB per archive, 12 regular entries, 64 KiB manifest, 80 UTF-8 bytes per title, up to 160 columns and 120 rows with at most 9,600 cells per frame (`cols × rows ≤ 9,600`), 60 FPS, 1,800 frames and 64 MiB of decoded cells per piece. Up to eight source files of 256 KiB and 12,000 lines each, and 1,024 markers. Unknown format versions are skipped. The loader reads the manifest, listed source, frame data and declared audio directly from the archive.
+
+*(Earlier players such as v0.3.1 enforced 16 MiB archives, 60 rows, 900 frames, 24 MiB decoded cells and 12 MiB PCM-only audio. Packages staying within those bounds continue to open on both versions, and all existing version 1 packages play unchanged on v0.4.)*
 
 ## Optional sound and source ranges
 
-An artwork can add one stereo track. Set `"audio":"audio.pcm"` and include that ZIP member as headerless signed little-endian 16-bit PCM, left then right, at 48,000 samples per second per channel. Its length must equal exactly one visual loop: 48,000 × frame count ÷ FPS stereo sample pairs, four bytes per pair, up to 12 MiB. Bake mixing and the loop seam into the asset. Playback, pause, restart and the source timeline share the audio position. Omit audio for silent work.
+An artwork can add one stereo track, in either raw PCM or compressed Ogg Vorbis:
+
+- **Raw PCM (`"audio":"audio.pcm"`):** headerless signed little-endian 16-bit PCM, left then right, at 48,000 samples per second per channel. Requires no external encoder and works with standard-library generators.
+- **Ogg Vorbis (`"audio":"audio.ogg"`):** a single unchained 48,000 Hz stereo Ogg Vorbis stream, decoded to PCM at load time. Typically ~9× smaller than raw PCM, making 60-second soundtracks practical to commit alongside the piece. Encode with fixed serial for reproducible builds, e.g. `oggenc --serial 1 -q 6 -o audio.ogg audio.wav` or `ffmpeg -i audio.wav -c:a libvorbis -q:a 6 audio.ogg`. Header packets are capped at 64 KiB each (up to 256 Vorbis comments). `build_package.py --check` verifies Ogg framing, per-page CRC-32 checksums, unchained sequencing, EOS granule count and Vorbis header structure using only the Python standard library; full codebook/bitstream decoding and actual decoded sample count are verified by the player loader (`go test .`).
+
+In either format, the decoded length must equal exactly one visual loop: `48,000 × frame count ÷ FPS` stereo sample pairs, four bytes per pair, up to 16 MiB decoded (~87 seconds). Bake mixing and the loop seam into the asset. Playback, pause, restart, export (`audio.wav`) and the source timeline share the decoded audio position. Omit `audio` for silent work.
 
 A source marker may add an inclusive one-based `endLine`, in the same file and at or after `line`. For example, `{"frame":64,"file":"source/score.py","line":31,"endLine":38}` spreads the highlight evenly from line 31 to 38 through the frame before the next marker (or the last frame of the loop). A one-frame interval shows its starting line. Short intervals may skip intermediate lines. Omit endLine for a fixed annotation. Follow uses the middle third of the source pane and yields immediately to manual browsing.
 
@@ -93,14 +100,16 @@ A package can be portrait as well as landscape. Nothing in the format changes: t
 
 ### Choose the grid
 
-A cell is 9 pixels wide and 18 tall, so a 9:16 frame needs about 9 columns for every 8 rows. With the 60-row limit, two grids work best:
+A cell is 9 pixels wide and 18 tall, so a 9:16 frame needs about 9 columns for every 8 rows. With the 120-row and 9,600-cell limits, portrait pieces share the same cell budget as landscape:
 
 | Grid | Frame in pixels | Why pick it |
 | --- | --- | --- |
-| 63 × 56 | 567 × 1008, exactly 9:16 | The most detail the format allows |
-| 60 × 53 | 540 × 954, within 1% of 9:16 | Exports at exactly twice its size, 1080 × 1908, so every cell edge stays sharp |
+| 100 × 89 | 900 × 1602, within 0.1% of 9:16 | Maximum HD portrait detail (8,900 cells) |
+| 90 × 80 | 810 × 1440, exact 9:16 | Crisp HD portrait with room for 60 s at 30 fps (61.8 MiB decoded) |
+| 63 × 56 | 567 × 1008, exact 9:16 | Compact portrait compatible with v0.3.1 (at ≤ 900 frames) |
+| 60 × 53 | 540 × 954, within 1% of 9:16 | Exports at exact 2× (1080 × 1908), keeping every cell edge sharp |
 
-Use **30 frames per second**, the rate both platforms expect. At 30 fps the 900-frame limit allows loops up to 30 seconds. A slow piece can use 15 fps for up to 60 seconds.
+Use **30 frames per second**, the rate both platforms expect. At 30 fps the 1,800-frame limit allows loops up to **60 seconds**. Use `"audio":"audio.ogg"` on longer pieces to keep the `.rwl` archive small.
 
 ### Your first vertical frames
 

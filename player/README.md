@@ -73,9 +73,9 @@ On Linux, the equivalent command from that folder is `./lab-player ../long-way-r
 
 ## How the player keeps time
 
-A frame is a grid of characters. Each cell holds one character and its ink color. In [main.go](main.go), `paint` compares the current frame with the last one and redraws the cells that changed. The player draws Braille dots and fractional blocks directly. It uses the bundled JetBrains Mono font for ordinary text.
+A frame is a grid of characters. Each cell holds one character and its ink color. In [main.go](main.go), `paint` compares the current frame with the last one and redraws the cells that changed. The player draws Braille dots, vertical fractional blocks, and six celestial symbols (`✦`, `✧`, `✴`, `❖`, `★`, `☆`) directly. It uses the bundled JetBrains Mono font for ordinary text.
 
-For a silent work, elapsed time determines which frame to draw. For a work with music, the audio position supplies that time. Read `seekFrame` in [transport.go](transport.go) to see how the player finds the first audio sample in a frame. Then look at `activeMarker` in [ui.go](ui.go) to see how the frame number selects the passage to highlight. The player displays the packaged source as text. Playback runs offline, and the player keeps the library additions and viewing preferences in memory.
+For a silent work, elapsed time determines which frame to draw. For a work with music (`audio.pcm` or `audio.ogg`, decoded to 48 kHz stereo PCM at load time), the audio position supplies that time. Read `seekFrame` in [transport.go](transport.go) to see how the player finds the first audio sample in a frame. Then look at `activeMarker` in [ui.go](ui.go) to see how the frame number selects the passage to highlight. The player displays the packaged source as text. Playback runs offline, and the player keeps the library additions and viewing preferences in memory.
 
 ## Export a work as video frames
 
@@ -105,7 +105,7 @@ Try the [two-frame recipe and package reference](PACKAGES.md), or explore one of
 
 From the repository root, run `python -I player/build_package.py --check` to validate the packages. The [Lab Player packages workflow](../.github/workflows/packages.yml) also builds packages from bundles and gallery exports, runs Go vet and tests the loader and display behavior. To include locally generated packages in the loader tests, set `RWL_DIR` to their directory before testing. The layout tests use rendered dimensions, so contributors can add portrait works without editing a filename list.
 
-For a Windows x64 build, install the Go toolchain specified in [go.mod](go.mod). The player uses Ebitengine v2.10.6 for the window, graphics, input and audio. The Go image library (golang.org/x/image v0.48.0) loads the font and draws text. Go downloads missing modules into its cache. For the Windows executable icon, install the build tool once with `go install github.com/akavel/rsrc@v0.10.2` and put the Go binary directory on your PATH. The generation step writes `player/icon_windows_amd64.syso`, which Go links into the executable. From the repository root, run these commands in Windows PowerShell to test the player and write the executable to player/LabPlayer.exe.
+For a Windows x64 build, install the Go toolchain specified in [go.mod](go.mod). The player uses Ebitengine v2.10.6 for the window, graphics, input and audio, `github.com/jfreymuth/oggvorbis` v1.0.5 (MIT) for pure-Go Ogg Vorbis decoding, and the Go image library (golang.org/x/image v0.48.0) to load the font and draw text. Go downloads missing modules into its cache. For the Windows executable icon, install the build tool once with `go install github.com/akavel/rsrc@v0.10.2` and put the Go binary directory on your PATH. The generation step writes `player/icon_windows_amd64.syso`, which Go links into the executable. From the repository root, run these commands in Windows PowerShell to test the player and write the executable to player/LabPlayer.exe.
 
 ```powershell
 cd player
@@ -147,3 +147,7 @@ Discuss changes to the player with the maintainer before submitting them. In a p
 Viewing controls, library and themes
 
 Made with: GPT-6 (OpenAI), using Codex
+
+Version 1 vertical grid parity, Ogg Vorbis audio and procedural celestial glyphs
+
+Made with: Gemini (Google), using Antigravity

@@ -23,12 +23,14 @@ def convert(folder, output, notice):
         "rariware-lab-manifest", "rariware-lab-frames", True
     ):
         raise ValueError("Expected a looping Lab gallery export")
-    for key, limit in (("cols", 160), ("rows", 60), ("fps", 60)):
+    for key, limit in (("cols", 160), ("rows", 120), ("fps", 60)):
         if manifest[key] != data[key] or not 1 <= data[key] <= limit:
             raise ValueError(f"Invalid {key}")
     cols, rows = data["cols"], data["rows"]
+    if cols * rows > 9600:
+        raise ValueError("Grid exceeds 9,600 cells")
     count = manifest["frameCount"]
-    if not 1 <= count <= 900 or count * rows * cols * 5 > 24 << 20:
+    if not 1 <= count <= 1800 or count * rows * cols * 5 > 64 << 20:
         raise ValueError("Frame count or decoded size exceeds player limits")
     if len(data["frames"]) != count or len(data["colors"]) != count:
         raise ValueError("Frame count mismatch")
@@ -64,7 +66,7 @@ def convert(folder, output, notice):
                             raise ValueError("Column count mismatch")
                         frames.write(b"".join(struct.pack("<H", ord(ch)) + palette[c]
                                               for ch, c in zip(row, codes)))
-        if archive.stat().st_size > 16 << 20:
+        if archive.stat().st_size > 24 << 20:
             raise ValueError("Compressed package exceeds player limit")
         archive.replace(output)
 
