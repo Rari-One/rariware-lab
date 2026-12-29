@@ -1,0 +1,3 @@
+# Keep the source listings byte-identical to the packaged files across OS checkouts.
+*.py -text diff
+*.rwl binary
