@@ -55,7 +55,7 @@ Braille-dot sub-pixel drawing, a catenary curve, Catmull–Rom spline interpolat
 |---|---|
 | Grid | 60 × 53 cells, 540 × 954 pixels, exports at 2× inside 1080 × 1920 |
 | Loop | 840 frames at 20 fps = 42.0 s, 28 bars of 3/4 at 120 BPM |
-| Decoded cells | 60 × 53 × 840 × 5 B = 12.7 MiB (53% of the 24 MiB limit) |
+| Decoded cells | 60 × 53 × 840 × 5 B = 12.7 MiB (53% of the v0.3.1 24 MiB limit) |
 | Audio | 2,016,000 stereo pairs = exactly one loop |
 | Package | about 9.2 MB, 8 files, 14 Follow markers |
 

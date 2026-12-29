@@ -19,7 +19,7 @@ Read these before you start:
 - Prefer the standard library. If you need a dependency, name it, pin the tested version and say what it does.
 - Generators run offline. Use fixed seeds when the result should be reproducible, and say what files a script writes and where.
 - No hidden behavior: no network access, downloads, telemetry, process execution or obfuscation. Don't commit executables or compiled binaries; `.rwl` packages and the data inside them are the exception.
-- Before you open a pull request, run your code and regenerate your outputs. If you add or change a package, run `python player/build_package.py --check`.
+- Before you open a pull request, run your code and regenerate your outputs. If you add or change a package, run `python -I player/build_package.py --check` and try it in the intended player version. For Ogg, the checker is structural; use the player loader or export to verify decoding. Preserve the previous valid package if a rebuild fails or exceeds the archive limit.
 - If you can't build a `.rwl` yourself, put its contents in an `rwl/` folder and the repository builds it for you. See [Let the repository build it](player/PACKAGES.md#let-the-repository-build-it).
 
 ## Keep it original and on task

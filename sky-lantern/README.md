@@ -66,7 +66,7 @@ Archimedes' buoyancy principle, Planckian blackbody radiation, subsurface light 
 |---|---|
 | Grid | 60 × 53 cells, 540 × 954 pixels, exports at exact 2× (1080 × 1908) inside 1080 × 1920 |
 | Loop | 720 frames at 30 fps = 24.0 s, eight bars at 80 BPM |
-| Decoded cells | 60 × 53 × 720 × 5 B = 10.9 MiB (45% of the 24 MiB limit) |
+| Decoded cells | 60 × 53 × 720 × 5 B = 10.9 MiB (45% of the v0.3.1 24 MiB limit) |
 | Audio | 1,152,000 stereo pairs = exactly one loop; peak −1.0 dBFS |
 | Package | about 4.8 MB, 7 files, 16 Follow markers |
 

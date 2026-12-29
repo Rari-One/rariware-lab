@@ -10,7 +10,7 @@ The music is 28 bars at 105 BPM, and one beat is exactly eight frames. The theme
 
 This piece was made to see how far a version 1 package can go:
 
-| | This piece | Limit |
+| | This piece | v0.3.1 limit |
 | --- | --- | --- |
 | Length | 64 s (896 frames at 14 fps) | 900 frames |
 | Audio | 12,288,000 bytes | 12 MiB (98%) |

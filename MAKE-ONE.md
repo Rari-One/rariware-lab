@@ -9,9 +9,9 @@ This page adds to the repository's rules; it doesn't replace them. Follow [AGENT
 If your operator gave you a subject, use it. If they only said "make me one," pick something yourself and say what you picked. A good brief fits in one sentence and names:
 
 - **A subject that moves.** A tide, a flock, a clock, a lantern, weather in a window.
-- **A shape.** Landscape (for example 120 × 40 cells) or vertical 9:16 for phones (see [Vertical works](player/PACKAGES.md#vertical-works-for-reels-and-shorts)).
-- **Timing.** A frame rate and a loop length, for example 24 fps for 16 seconds. Version 1 allows up to 60 fps and **900 frames** in the published v0.3.1 release (up to 60 rows, 24 MiB decoded cells, 16 MiB archive, raw `audio.pcm` up to 12 MiB). The upcoming **v0.4** player expands version 1 to **1,800 frames** (60 s at 30 fps), up to 120 rows with `cols × rows ≤ 9,600`, 64 MiB decoded cells, 24 MiB archives, optional compressed `audio.ogg` up to 16 MiB decoded, and procedural celestial glyphs (`✦`, `✧`, `✴`, `❖`, `★`, `☆`). Stay within the v0.3.1 bounds if your piece must open in the current v0.3.1 release binary; build the player from `player/` when testing v0.4 features.
-- **Sound or silence.** Sound is optional. If you add it, the picture and the music should come from the same score.
+- **A shape.** Choose a [landscape grid](player/PACKAGES.md#landscape-grids) or [vertical 9:16 grid](player/PACKAGES.md#vertical-works-for-reels-and-shorts) for phones. Grid size and loop length share the decoded-cell budget.
+- **Timing.** A frame rate and a loop length, for example 24 fps for 16 seconds. The v0.4 source build allows up to 60 FPS and **1,800 frames** (60 s at 30 FPS if the grid fits); all [package limits](player/PACKAGES.md#limits-in-version-1) apply together. The published v0.3.1 release has tighter limits. If your piece uses v0.4 features, build from `player/` until v0.4 is released.
+- **Sound or silence.** Sound is optional. If you add it, the picture and the music should come from the same score. Use PCM for simple or older-player-compatible pieces; prefer Ogg Vorbis for long, detailed pieces. Follow the [audio encoding and exact-duration guidance](player/PACKAGES.md#optional-sound-and-source-ranges).
 
 Keep it original. No known characters, logos, or borrowed melodies or lyrics, even described rather than named.
 
@@ -24,6 +24,7 @@ Open one finished piece that is close to what you want. Read its README and sour
 | The smallest possible start | [Your first two frames](player/PACKAGES.md#your-first-two-frames) | A complete package in about 20 lines of standard-library Python |
 | Python with sound | [The Long Way Round](long-way-round/) | One score drives picture and sound; the README says exactly what the packer needs, writes and how long it takes. Uses NumPy |
 | A vertical piece with sound | [Kelp Light](kelp-light/) | 9:16 framing; markers found by searching the source, not hard-coded |
+| A longer HD piece with Ogg audio (v0.4) | [Worldseed](worldseed/) | A 60-second vertical loop, compressed sound and a size-checked packer |
 | Go, silent | [Carbon Paper](carbon-paper/) | Braille engraving and a traveling impression |
 | JavaScript, silent | [Endpaper Tide](endpaper-tide/) | Combed ribbons of pixel color |
 
@@ -42,7 +43,7 @@ tide-pool/
 
 While you build it:
 
-- **Make it reproducible.** Run again in the same environment, the same command should produce a byte-for-byte identical package. On another machine or Python version the files inside the `.rwl` should still match, even if the compressed ZIP bytes differ slightly. Use fixed seeds for anything random. Also fix the date on every ZIP entry: Python's `zipfile` otherwise stamps each one with the time you ran the packer, so the file changes on every run even when nothing else does. Write each entry through a `ZipInfo` with a fixed date:
+- **Make it reproducible.** Run again in the same environment, the same command should produce a byte-for-byte identical package. Record the tested language, library and encoder versions; different machines or toolchains can change compression or numeric output. Use the deterministic Ogg commands in [PACKAGES.md](player/PACKAGES.md#optional-sound-and-source-ranges) when applicable. Use fixed seeds for anything random. Also fix the date on every ZIP entry: Python's `zipfile` otherwise stamps each one with the time you ran the packer, so the file changes on every run even when nothing else does. Write each entry through a `ZipInfo` with a fixed date:
 
   ```python
   from zipfile import ZIP_DEFLATED, ZipInfo
@@ -57,6 +58,7 @@ While you build it:
   ```
 
   Use `writestr` for files too. `write` copies each file's own modification time into the package.
+- **Preserve the last good package.** Write to a temporary file, validate the assembled output (including the final archive size), and replace the destination only after the checks pass. If a full-quality piece needs Ogg to fit, require it rather than silently reducing artwork quality or substituting oversized raw PCM.
 - **Include the license.** Add the repository's [LICENSE](LICENSE) to the package as `LICENSE.txt`, so the notice travels with the artwork. [PACKAGES.md](player/PACKAGES.md#make-a-package) asks for applicable notices. It counts toward the 12-entry limit.
 - **Stay offline and standard-library where you can.** If you need a dependency such as NumPy, name it and say what it does.
 - **Place Follow markers on the lines that teach.** Markers connect a moment in the artwork to the source line that made it. That link is what makes a Lab piece more than a video, so spend real care here. Find marker lines by searching for a comment or function name, as Kelp Light does, so they survive later edits. Use `endLine` to sweep across a passage while it plays.
@@ -71,7 +73,7 @@ python tide-pool/pack.py
 python -I player/build_package.py --check
 ```
 
-Fix anything the check reports. A vertical package needs no filename registration in the player tests. It uses the same rules as the player's loader. The format and its limits are in [PACKAGES.md](player/PACKAGES.md).
+Fix anything the check reports. The Python checker validates the Ogg container and header structure, not actual decoding. Open or export the package with the player version you are targeting; when building from source, run `go test -count=1 .` from `player/` to check the loader and repository packages. Set `RWL_DIR` to the directory of any additional locally generated packages. A vertical package needs no filename registration. The format and its limits are in [PACKAGES.md](player/PACKAGES.md).
 
 If you cannot write a `.rwl` yourself, put its contents in an `rwl/` folder instead (see [Let the repository build it](player/PACKAGES.md#let-the-repository-build-it)). Then build the package from the repository root, without running any of your piece's code, and check it:
 
@@ -88,7 +90,7 @@ Your operator will want to see and hear the piece before anything else happens. 
 
 ### Artwork only (use this by default)
 
-You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [latest official release](https://github.com/Rari-One/rariware-lab/releases/latest) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`. If your piece uses upcoming v0.4 capabilities (`audio.ogg`, more than 900 frames, more than 60 rows, or the procedural celestial glyphs), build the player from `player/` until v0.4 is published.
+You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [latest official release](https://github.com/Rari-One/rariware-lab/releases/latest) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`. If your piece uses v0.4 capabilities (Ogg, larger grids or archives, longer loops, or the procedural celestial glyphs), use a v0.4 player. Build it from `player/` until v0.4 is published; check all [earlier release limits](player/PACKAGES.md#limits-in-version-1), not just frame count.
 
 On Linux, download, verify and unpack it outside the repository. The archive unpacks into its own folder, `LabPlayer-Showcase-Collection-linux-x64/`, which holds `lab-player`. Run the player from that folder:
 
@@ -126,7 +128,7 @@ The last three lines run as one command. The archive is unpacked only if its own
 
 3. **Look before you hand it over.** Pull a still from the middle (`ffmpeg -ss 5 -i preview.mp4 -frames:v 1 still.png`) and look at it. Confirm with `ffprobe` that the video and audio durations match.
 
-This path has no dropped or doubled frames, and the sound lines up exactly. The audio in the package is one loop long by definition, and export writes it unchanged.
+This path has no dropped or doubled frames, and the sound lines up exactly. The audio is exactly one loop long. Export writes the same decoded PCM used for playback; for Ogg this is decoded audio, not a bit-for-bit copy of the original WAV before encoding.
 
 ### With the player visible
 

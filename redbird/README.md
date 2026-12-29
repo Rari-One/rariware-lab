@@ -56,7 +56,7 @@ python pack.py                                # writes redbird.rwl
 
 To add a progression, add a line to `PROGRESSIONS` at the top of `score.py`. The defaults live in `DEFAULTS` just above it.
 
-The Lab Player allows at most 900 frames. If you ask `pack.py` for more bars than that holds, it stops and tells you. `synth.py` has no such limit.
+This packer retains the 900-frame limit for v0.3.1 compatibility. If you ask `pack.py` for more bars than that holds, it stops and tells you. `synth.py` has no such limit.
 
 To see one frame in a UTF-8 terminal with 24-bit color, at least 120 × 44:
 
@@ -81,7 +81,7 @@ Additive synthesis, detuned chorus, a pitch-swept kick drum, a first-difference 
 |---|---|
 | Grid | 120 × 44 cells |
 | Loop | 504 frames at 24 fps = 21.0 s |
-| Decoded cells | 120 × 44 × 504 × 5 B = 12.7 MiB (53% of the 24 MiB limit) |
+| Decoded cells | 120 × 44 × 504 × 5 B = 12.7 MiB (53% of the v0.3.1 24 MiB limit) |
 | Audio | 1,008,000 stereo pairs = exactly one loop; peak −1 dBFS, average about −17 dBFS |
 | Package | about 5.7 MB, 8 files |
 

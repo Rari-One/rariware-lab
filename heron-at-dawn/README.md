@@ -54,7 +54,7 @@ Ordered dithering with a Bayer matrix, Braille dot drawing, quadratic Bezier cur
 |---|---|
 | Grid | 60 × 53 cells, 540 × 954 pixels, centered at 2× in the 1080 × 1920 export |
 | Loop | 600 frames at 30 fps = 20.0 s |
-| Decoded cells | 60 × 53 × 600 × 5 B = 9.1 MiB (38% of the 24 MiB limit) |
+| Decoded cells | 60 × 53 × 600 × 5 B = 9.1 MiB (38% of the v0.3.1 24 MiB limit) |
 | Audio | 960,000 stereo pairs = exactly one loop; peak −1 dBFS |
 | Package | about 4.4 MB, 7 files |
 
