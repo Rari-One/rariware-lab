@@ -54,3 +54,5 @@ week-without-snow/*.mjs -text diff
 week-without-snow/*.rwl binary
 winter-switchback/*.mjs -text diff
 winter-switchback/*.rwl binary
+leadlight/*.py -text diff
+leadlight/*.rwl binary
