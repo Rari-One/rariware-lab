@@ -1,5 +1,6 @@
 """Unit tests for player/build_package.py v0.4 checks (Python stdlib only)."""
 import base64
+import importlib.util
 import json
 import re
 import struct
@@ -8,7 +9,11 @@ import unittest
 import zipfile
 from pathlib import Path
 
-import build_package as bp
+_SPEC = importlib.util.spec_from_file_location(
+    "build_package", Path(__file__).resolve().parent / "build_package.py"
+)
+bp = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(bp)
 
 
 def _load_valid_ogg_fixture():

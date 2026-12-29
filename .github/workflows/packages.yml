@@ -29,6 +29,8 @@ jobs:
           python-version: "3.12"
       - name: Check committed packages
         run: python -I player/build_package.py --check
+      - name: Test package checker
+        run: python -I player/test_build_package.py -v
       - name: Build packages from rwl/ bundles and gallery exports
         run: python -I player/build_package.py --all --out dist
       - name: Upload built packages

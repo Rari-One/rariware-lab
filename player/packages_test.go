@@ -559,6 +559,9 @@ func TestDiscoverRejectsMalformedOgg(t *testing.T) {
 	writeInto("02-bad-crc.rwl", "Bad CRC", badCRC)
 	writeInto("03-comment-bomb.rwl", "Comment Bomb", makeCraftedOgg(validVorbisIdentPacket(), commentBomb, setupStub, 4800))
 	writeInto("04-codebook-bomb.rwl", "Codebook Bomb", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), zeroEntrySetup, 4800))
+	writeInto("05-bad-huffman.rwl", "Bad Huffman", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeSetupWithUndersubscribedHuffman(), 4800))
+	writeInto("06-residue-order.rwl", "Bad Residue", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(cfg *setupSpec) { cfg.resBegin, cfg.resEnd = 200, 100 }), 4800))
+	writeInto("07-truncated-pkt.rwl", "Truncated Packet", makeValidHeadersWithAudioPackets(t, validOgg, [][]byte{{0x00}, {0x00}}, 4800))
 
 	saved := pieces
 	pieces = nil
@@ -568,9 +571,273 @@ func TestDiscoverRejectsMalformedOgg(t *testing.T) {
 	if err != nil {
 		t.Fatalf("discover failed: %v", err)
 	}
-	if skipped != 3 || len(pieces) != 1 || pieces[0].name != "Valid Ogg" {
-		t.Fatalf("discover got skipped=%d pieces=%d (%+v), want skipped=3 and 1 valid piece", skipped, len(pieces), pieces)
+	if skipped != 6 || len(pieces) != 1 || pieces[0].name != "Valid Ogg" {
+		t.Fatalf("discover got skipped=%d pieces=%d (%+v), want skipped=6 and 1 valid piece", skipped, len(pieces), pieces)
 	}
 }
+
+type vorbisBitWriter struct {
+	buf    []byte
+	bitPos uint
+}
+
+func (w *vorbisBitWriter) write(val uint32, n uint) {
+	for i := uint(0); i < n; i++ {
+		byteIdx := w.bitPos >> 3
+		for int(byteIdx) >= len(w.buf) {
+			w.buf = append(w.buf, 0)
+		}
+		if (val>>i)&1 != 0 {
+			w.buf[byteIdx] |= 1 << (w.bitPos & 7)
+		}
+		w.bitPos++
+	}
+}
+
+func (w *vorbisBitWriter) writeCodebook(dims, entries uint32, lengths []uint8, lookupType uint32) {
+	w.write(0x564342, 24)
+	w.write(dims, 16)
+	w.write(entries, 24)
+	w.write(0, 1) // unordered
+	w.write(0, 1) // not sparse
+	for _, l := range lengths {
+		w.write(uint32(l-1), 5)
+	}
+	w.write(lookupType, 4)
+	if lookupType == 1 || lookupType == 2 {
+		w.write(0, 32) // min
+		w.write(0, 32) // delta
+		w.write(0, 4)  // valueBits = 1
+		w.write(0, 1)  // sequenceP = false
+		count := entries * dims
+		if lookupType == 1 {
+			count = 1
+			for p := uint32(1); ; p++ {
+				v := uint64(1)
+				for d := uint32(0); d < dims; d++ {
+					v *= uint64(p)
+				}
+				if v > uint64(entries) {
+					count = p - 1
+					break
+				}
+			}
+		}
+		for i := uint32(0); i < count; i++ {
+			w.write(0, 1)
+		}
+	}
+}
+
+type setupSpec struct {
+	cbDims           uint32
+	floor1MasterBook uint32
+	floor1DupX       bool
+	resBegin, resEnd uint32
+	resClassbook     uint32
+	resVecBook       uint32
+	mapFloor         uint32
+	mapResidue       uint32
+	modeMapping      uint32
+}
+
+// makeMinimalValidSetup builds a syntactically complete Vorbis setup packet
+// with two codebooks (book 0: scalar complete tree, book 1: vector complete
+// tree) and applies mutate to inject one targeted structural fault.
+func makeMinimalValidSetup(mutate func(*setupSpec)) []byte {
+	cfg := setupSpec{
+		cbDims:           2,
+		floor1MasterBook: 0,
+		resBegin:         0,
+		resEnd:           64,
+		resClassbook:     0,
+		resVecBook:       1,
+		mapFloor:         0,
+		mapResidue:       0,
+		modeMapping:      0,
+	}
+	if mutate != nil {
+		mutate(&cfg)
+	}
+	var w vorbisBitWriter
+	w.write(1, 8)                                          // 2 codebooks (0 and 1)
+	w.writeCodebook(cfg.cbDims, 2, []uint8{1, 1}, 0)       // book 0: scalar complete tree
+	w.writeCodebook(2, 2, []uint8{1, 1}, 2)                // book 1: vector complete tree
+	w.write(0, 6)                                          // 1 time transform
+	w.write(0, 16)                                         // transform 0 = 0
+	w.write(0, 6)                                          // 1 floor
+	w.write(1, 16)                                         // floor1
+	w.write(1, 5)                                          // 1 partition
+	w.write(0, 4)                                          // partition 0 uses class 0
+	w.write(1, 3)                                          // class 0 dim = 2
+	w.write(1, 2)                                          // class 0 subclass = 1
+	w.write(cfg.floor1MasterBook, 8)                       // masterbook
+	w.write(1, 8)                                          // subclass book 0 -> book 0
+	w.write(1, 8)                                          // subclass book 1 -> book 0
+	w.write(0, 2)                                          // multiplier = 1
+	w.write(7, 4)                                          // rangebits = 7 (limit 128)
+	w.write(32, 7)                                         // xList[2]
+	if cfg.floor1DupX {
+		w.write(32, 7) // duplicate xList[3] == xList[2]
+	} else {
+		w.write(64, 7)
+	}
+	w.write(0, 6)                  // 1 residue
+	w.write(0, 16)                 // residue type 0
+	w.write(cfg.resBegin, 24)      // begin
+	w.write(cfg.resEnd, 24)        // end
+	w.write(15, 24)                // partitionSize = 16
+	w.write(0, 6)                  // 1 classification
+	w.write(cfg.resClassbook, 8)   // classbook
+	w.write(1, 3)                  // cascade low = 1 (pass 0 active)
+	w.write(0, 1)                  // no high bits
+	w.write(cfg.resVecBook, 8)     // pass 0 book
+	w.write(0, 6)                  // 1 mapping
+	w.write(0, 16)                 // mapping type 0
+	w.write(0, 1)                  // 1 submap
+	w.write(0, 1)                  // no coupling
+	w.write(0, 2)                  // reserved = 0
+	w.write(0, 8)                  // submap 0 time
+	w.write(cfg.mapFloor, 8)       // submap 0 floor
+	w.write(cfg.mapResidue, 8)     // submap 0 residue
+	w.write(0, 6)                  // 1 mode
+	w.write(0, 1)                  // blockflag = 0
+	w.write(0, 16)                 // windowType = 0
+	w.write(0, 16)                 // transformType = 0
+	w.write(cfg.modeMapping, 8)    // mapping index
+	w.write(1, 1)                  // framing bit
+	return append([]byte("\x05vorbis"), w.buf...)
+}
+
+func makeSetupWithUndersubscribedHuffman() []byte {
+	var w vorbisBitWriter
+	w.write(0, 8) // 1 codebook
+	// 2 entries of length 2 -> Kraft sum = 0.5 < 1.0 (leaves empty slots!)
+	w.writeCodebook(2, 2, []uint8{2, 2}, 0)
+	return append([]byte("\x05vorbis"), w.buf...)
+}
+
+func makeSetupWithOversubscribedHuffman() []byte {
+	var w vorbisBitWriter
+	w.write(0, 8) // 1 codebook
+	// 3 entries of length 1 -> Kraft sum = 1.5 > 1.0
+	w.writeCodebook(2, 3, []uint8{1, 1, 1}, 0)
+	return append([]byte("\x05vorbis"), w.buf...)
+}
+
+func makeSetupWithAggregateEntryBomb() []byte {
+	var w vorbisBitWriter
+	// 128 codebooks * 1024 entries each = 131,072 entries > 65,536 aggregate cap.
+	// Use ordered lengths so the packet stays tiny (< 2 KiB).
+	w.write(127, 8) // 128 codebooks
+	for i := 0; i < 128; i++ {
+		w.write(0x564342, 24)
+		w.write(1, 16)    // dims = 1
+		w.write(1024, 24) // entries = 1024
+		w.write(1, 1)     // ordered
+		w.write(9, 5)     // curLen = 10 (2^10 = 1024 -> exact Kraft sum)
+		w.write(1024, 11) // all 1024 entries at length 10
+		w.write(0, 4)     // lookupType = 0
+	}
+	return append([]byte("\x05vorbis"), w.buf...)
+}
+
+// extractFirstThreeOggPackets pulls the valid Vorbis header packets from a real
+// Ogg fixture so packet-level tests reuse genuine libvorbis setup tables.
+func extractFirstThreeOggPackets(t *testing.T, data []byte) [][]byte {
+	t.Helper()
+	var headers [][]byte
+	var cur []byte
+	for off := 0; off < len(data) && len(headers) < 3; {
+		nseg := int(data[off+26])
+		segs := data[off+27 : off+27+nseg]
+		p := off + 27 + nseg
+		for _, seg := range segs {
+			cur = append(cur, data[p:p+int(seg)]...)
+			p += int(seg)
+			if seg < 255 {
+				headers = append(headers, cur)
+				cur = nil
+				if len(headers) == 3 {
+					break
+				}
+			}
+		}
+		off = p
+	}
+	if len(headers) != 3 {
+		t.Fatalf("failed to extract 3 Vorbis headers from fixture")
+	}
+	return headers
+}
+
+func makeValidHeadersWithAudioPackets(t *testing.T, validOgg []byte, audioPkts [][]byte, granule int64) []byte {
+	t.Helper()
+	hdrs := extractFirstThreeOggPackets(t, validOgg)
+	var out []byte
+	out = append(out, makeOggPage(0x02, 0, 1, 0, [][]byte{hdrs[0]})...)
+	out = append(out, makeOggPage(0x00, 0, 1, 1, [][]byte{hdrs[1], hdrs[2]})...)
+	out = append(out, makeOggPage(0x04, granule, 1, 2, audioPkts)...)
+	return out
+}
+
+func TestOggMalformedSetupAndPackets(t *testing.T) {
+	if _, err := validateVorbisSetup(makeMinimalValidSetup(nil), 2048); err != nil {
+		t.Fatalf("baseline makeMinimalValidSetup(nil) failed validation: %v", err)
+	}
+	validOgg, err := base64.StdEncoding.DecodeString(testOgg48kStereo3Frames)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Build an excessive-packet-count stream (valid headers + 300 tiny packets > 4800/32+64=214).
+	manyPackets := make([][]byte, 300)
+	for i := range manyPackets {
+		manyPackets[i] = []byte{0x00}
+	}
+	hdrs := extractFirstThreeOggPackets(t, validOgg)
+	var excessivePktsOgg []byte
+	excessivePktsOgg = append(excessivePktsOgg, makeOggPage(0x02, 0, 1, 0, [][]byte{hdrs[0]})...)
+	excessivePktsOgg = append(excessivePktsOgg, makeOggPage(0x00, 0, 1, 1, [][]byte{hdrs[1], hdrs[2]})...)
+	excessivePktsOgg = append(excessivePktsOgg, makeOggPage(0x00, 0, 1, 2, manyPackets[:150])...)
+	excessivePktsOgg = append(excessivePktsOgg, makeOggPage(0x04, 4800, 1, 3, manyPackets[150:])...)
+
+	cases := []struct {
+		name string
+		data []byte
+	}{
+		{"codebook-zero-dims", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(c *setupSpec) { c.cbDims = 0 }), 4800)},
+		{"codebook-aggregate-entry-bomb", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeSetupWithAggregateEntryBomb(), 4800)},
+		{"huffman-undersubscribed", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeSetupWithUndersubscribedHuffman(), 4800)},
+		{"huffman-oversubscribed", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeSetupWithOversubscribedHuffman(), 4800)},
+		{"residue-begin-gt-end", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(c *setupSpec) { c.resBegin, c.resEnd = 128, 64 }), 4800)},
+		{"residue-bad-classbook", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(c *setupSpec) { c.resClassbook = 9 }), 4800)},
+		{"residue-scalar-vector-book", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(c *setupSpec) { c.resVecBook = 0 }), 4800)},
+		{"floor1-bad-masterbook", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(c *setupSpec) { c.floor1MasterBook = 9 }), 4800)},
+		{"floor1-duplicate-x", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(c *setupSpec) { c.floor1DupX = true }), 4800)},
+		{"mapping-bad-floor", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(c *setupSpec) { c.mapFloor = 9 }), 4800)},
+		{"mapping-bad-residue", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(c *setupSpec) { c.mapResidue = 9 }), 4800)},
+		{"mode-bad-mapping", makeCraftedOgg(validVorbisIdentPacket(), validVorbisCommentPacket(), makeMinimalValidSetup(func(c *setupSpec) { c.modeMapping = 9 }), 4800)},
+		{"truncated-audio-packets", makeValidHeadersWithAudioPackets(t, validOgg, [][]byte{{0x00}, {0x00}}, 4800)},
+		{"empty-audio-packet", makeValidHeadersWithAudioPackets(t, validOgg, [][]byte{{}, {0x00}}, 4800)},
+		{"non-audio-packet-after-headers", makeValidHeadersWithAudioPackets(t, validOgg, [][]byte{{0x01}, {0x00}}, 4800)},
+		{"single-overlap-only-packet", makeValidHeadersWithAudioPackets(t, validOgg, [][]byte{{0x00}}, 4800)},
+		{"excessive-audio-packets", excessivePktsOgg},
+	}
+
+	m := manifest{
+		Version: 1, Title: "Malformed Setup", Cols: 4, Rows: 4,
+		FPS: 30, Frames: 3, Background: "#080b14", Audio: "audio.ogg",
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := writeTestRWL(t, m, blankFrames(4, 4, 3, ' '), map[string][]byte{"audio.ogg": tc.data})
+			if _, err := readPackage(p); err == nil {
+				t.Fatalf("expected error for %s, got nil", tc.name)
+			}
+		})
+	}
+}
+
 
 
