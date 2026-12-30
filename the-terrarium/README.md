@@ -19,11 +19,11 @@ A corked glass bottle stands on a lamplit wooden desk. A glowing seed trembles u
 - 1,440 frames at 30 fps
 - Audio: original synthesized score, 48 kHz stereo Ogg Vorbis
 - Uses the star glyphs ✦ ✧ ✴ ❖ ★ ☆
-- Needs Lab Player v0.4 or newer. v0.3.1 cannot open it.
+- Needs Lab Player v0.4.0 or newer. v0.3.1 cannot open it.
 
 ## Play
 
-Drop `the-terrarium.rwl` onto Lab Player v0.4, or copy it into the player's `artworks/` folder. Leave Follow on to see the code behind each moment.
+Drop `the-terrarium.rwl` onto [Lab Player v0.4.0](../player/README.md#open-the-player) or later, or copy it into the player's `artworks/` folder. Leave Follow on to see the code behind each moment.
 
 ## Rebuild
 

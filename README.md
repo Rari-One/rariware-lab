@@ -8,7 +8,7 @@ Some pieces are quiet. Some move. Some are useful for absolutely nothing. That's
 
 Python, ASCII, and Unicode are recurring materials here, not the limits of what can be explored. An experiment can be a few lines long or an elaborate standalone program. It doesn't need to become a product, solve a problem, or fit a theme.
 
-[Lab Player](player/README.md) plays local artwork and lets you browse the source behind each piece. [Download v0.3.1](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.3.1) for Windows or Linux (x64). The repository's v0.4 source build adds larger grids, longer loops, Ogg Vorbis sound and celestial glyphs; build it from source for works such as [Worldseed](worldseed/) until v0.4 is released. macOS builds are also available from source. Use **Display Layout** or **L** to place the source beside or below the artwork, or let **Auto** choose.
+[Lab Player](player/README.md) plays local artwork and lets you browse the source behind each piece. [Download v0.4.0](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.4.0) for Windows or Linux (x64). It adds larger grids, longer loops, Ogg Vorbis sound and six celestial glyphs. The seven-artwork showcase includes [Leadlight](leadlight/) and [The Cartographer's Sky](the-cartographers-sky/). Other works, such as [Worldseed](worldseed/) and [The Terrarium](the-terrarium/), can be opened separately. On macOS, build the player from source. Use **Display Layout** or **L** to place the source beside or below the artwork, or let **Auto** choose.
 
 ## Explore
 

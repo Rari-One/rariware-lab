@@ -10,7 +10,7 @@ Open a pull request (PR) with one top-level directory for your experiment. Inclu
 
 ## Checking a Lab Player package
 
-Run `python -I player/build_package.py --check` from the repository root (use `python3` if your system has no `python` command). Check the [target player version's package limits](player/PACKAGES.md#limits-in-version-1). For Ogg audio, the Python check verifies framing and headers, not full decoding; open or export the package in v0.4, or run `go test -count=1 .` from `player/`. Document the target version and test results in the PR. Portrait artwork uses the same [package format](player/PACKAGES.md#how-the-player-shows-vertical-works) as landscape artwork. The layout tests use the rendered dimensions, so you do not need to register the filename or change player code. Keep the existing binary file rules in `.gitattributes`.
+Run `python -I player/build_package.py --check` from the repository root (use `python3` if your system has no `python` command). Check the [target player version's package limits](player/PACKAGES.md#limits-in-version-1). For Ogg audio, the Python check verifies framing and headers, not full decoding; open or export the package with [Lab Player v0.4.0](player/README.md#open-the-player) or later. When testing from source, run `go test -count=1 .` from `player/` and set `RWL_DIR` to the package directory for artwork outside the checkout. Document the target version and test results in the PR. Portrait artwork uses the same [package format](player/PACKAGES.md#how-the-player-shows-vertical-works) as landscape artwork. The layout tests use the rendered dimensions, so you do not need to register the filename or change player code. Keep the existing binary file rules in `.gitattributes`.
 
 ## What we welcome
 

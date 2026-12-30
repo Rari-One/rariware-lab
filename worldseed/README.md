@@ -17,8 +17,8 @@ From a single pulsing seed resting between rune-carved standing stones, a braide
 
 ## How to Run
 
-### Play in Lab Player v0.4
-Drop `worldseed/worldseed.rwl` onto **Lab Player v0.4** (or copy it into `artworks/` beside the player executable). Build from [source](../player/README.md#build-and-share) until v0.4 is released; the v0.3.1 download cannot load this piece. Press **G** to verify the YouTube Shorts / Reels safe-zone framing (all focal subjects stay centered inside the top `12%`, bottom `20%`, and right `12%` UI margins), and leave **Follow** on to step through all 26 source-anchored code markers across the 6 acts.
+### Play in Lab Player v0.4 or later
+Drop `worldseed/worldseed.rwl` onto [Lab Player v0.4.0](../player/README.md#open-the-player) or later (or copy it into `artworks/` beside the player executable). The earlier v0.3.1 release cannot load this piece. Press **G** to verify the YouTube Shorts / Reels safe-zone framing (all focal subjects stay centered inside the top `12%`, bottom `20%`, and right `12%` UI margins), and leave **Follow** on to step through all 26 source-anchored code markers across the 6 acts.
 
 ### Regenerate the Package Offline
 Requires Python 3.10+ with **NumPy** and **Pillow** (tested with `numpy==2.5.5` and `pillow==13.0.0`), plus `oggenc` from `vorbis-tools` (or the [deterministic FFmpeg command](../player/PACKAGES.md#optional-sound-and-source-ranges) with `libvorbis`) for Ogg Vorbis compression:
