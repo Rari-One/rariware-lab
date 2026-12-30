@@ -1,6 +1,6 @@
 # Lab Player packages
 
-This reference describes the version 1 package format supported by the v0.4 source build. The published v0.3.1 player has tighter limits and supports PCM audio only; see [Limits in version 1](#limits-in-version-1).
+This reference describes the version 1 package format supported by [Lab Player v0.4.0](README.md#open-the-player). The earlier v0.3.1 player has tighter limits and supports PCM audio only; see [Limits in version 1](#limits-in-version-1).
 
 Extract the whole portable release. To try a package once, drop its `.rwl` file onto the open player. To include it every time you launch the player, put it in `artworks/` beside the player executable. At startup the library lists accepted packages in filename order within each group and shows how many files it skipped.
 
@@ -85,7 +85,7 @@ Up to 128 candidate packages, 24 MiB per archive, 12 regular entries, 64 KiB man
 
 All limits apply together. Decoded cell data is `cols × rows × frames × 5` bytes; the maximum frame count for a given grid is `min(1800, floor(64 × 1024 × 1024 / (cols × rows × 5)))`. The final archive must also fit 24 MiB after compression, including audio, source and notices. A grid or frame count within its individual limit does not guarantee that the package fits.
 
-Earlier players such as v0.3.1 enforced 16 MiB archives, 60 rows, 900 frames, 24 MiB decoded cells and 12 MiB PCM-only audio. Existing packages remain playable on v0.4. To target both versions, stay within the earlier limits, use PCM or silence, and use glyphs supported by both players. The six v0.4 celestial glyphs do not have the same dedicated rendering in older players.
+Earlier players such as v0.3.1 enforced 16 MiB archives, 60 rows, 900 frames, 24 MiB decoded cells and 12 MiB PCM-only audio. Existing packages remain playable on v0.4.0. To target both versions, stay within the earlier limits, use PCM or silence, and use glyphs supported by both players. The six v0.4 celestial glyphs do not have the same dedicated rendering in older players.
 
 ## Optional sound and source ranges
 
@@ -103,7 +103,7 @@ ffmpeg -i audio.wav -map_metadata -1 -c:a libvorbis -q:a 6 \
   -fflags +bitexact -flags:a +bitexact audio.ogg
 ```
 
-The encoded Ogg member must not exceed 16 MiB. Header packets are capped at 64 KiB each (up to 256 Vorbis comments); the player also bounds setup tables and packet counts. Use conventional libvorbis output rather than relying on arbitrary Vorbis encoders. `build_package.py --check` verifies Ogg framing, per-page CRC-32 checksums, unchained sequencing, EOS granule count and header structure using only the Python standard library. This is not a complete decode. Load or export the package with the v0.4 player, or run `go test -count=1 .` from `player/`, to verify actual decoding and sample count.
+The encoded Ogg member must not exceed 16 MiB. Header packets are capped at 64 KiB each (up to 256 Vorbis comments); the player also bounds setup tables and packet counts. Use conventional libvorbis output rather than relying on arbitrary Vorbis encoders. `build_package.py --check` verifies Ogg framing, per-page CRC-32 checksums, unchained sequencing, EOS granule count and header structure using only the Python standard library. This is not a complete decode. Load or export the package with Lab Player v0.4.0 or later to verify actual decoding and sample count. When testing from source, run `go test -count=1 .` from `player/`; set `RWL_DIR` to the package directory for artwork outside the checkout.
 
 In either format, the decoded length must equal exactly one visual loop: `48,000 × frame count ÷ FPS` stereo sample pairs (the result must be an integer), four bytes per pair, up to 16 MiB decoded (~87 seconds). Bake mixing and the loop seam into the asset. Playback, pause, restart, export (`audio.wav`) and the source timeline share the decoded audio position. Omit `audio` for silent work.
 

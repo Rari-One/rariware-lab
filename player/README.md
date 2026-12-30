@@ -4,19 +4,19 @@ Watch a swallow lift off carbon paper, hear a moon cross a galaxy, or open an ex
 
 ## Open the player
 
-The published download is v0.3.1. The current repository contains the v0.4 source build, with larger grids, longer loops, optional Ogg Vorbis audio and six additional celestial glyphs. Existing v0.3.1 artworks remain compatible. For newer works that exceed v0.3.1 limits or use Ogg audio, build from source below until v0.4 is released. Neither Python nor an external audio encoder is required to play a packaged artwork. See the [package limits](PACKAGES.md#limits-in-version-1).
+Lab Player v0.4.0 supports larger grids, longer loops, optional Ogg Vorbis audio and six additional celestial glyphs. Existing v0.3.1 artworks remain compatible. Neither Python nor an external audio encoder is required to play a packaged artwork. See the [package limits](PACKAGES.md#limits-in-version-1).
 
-Download the [v0.3.1 showcase](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.3.1) for your operating system and its [SHA256SUMS.txt](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.3.1/SHA256SUMS.txt). Each archive contains the player and five artworks. The source archives are for building from code.
+Download the [v0.4.0 showcase](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.4.0) for your operating system and its [SHA256SUMS.txt](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.4.0/SHA256SUMS.txt). Each archive contains the player and seven artworks. The source archives are for building from code.
 
 ### Windows x64
 
-1. Download the [Windows x64 ZIP](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.3.1/LabPlayer-Showcase-Collection-windows-x64.zip). In PowerShell, open the download folder and run `Get-FileHash .\LabPlayer-Showcase-Collection-windows-x64.zip -Algorithm SHA256`. Compare the full hash with the Windows entry in `SHA256SUMS.txt`. Continue when they match.
+1. Download the [Windows x64 ZIP](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.4.0/LabPlayer-Showcase-Collection-windows-x64.zip). In PowerShell, open the download folder and run `Get-FileHash .\LabPlayer-Showcase-Collection-windows-x64.zip -Algorithm SHA256`. Compare the full hash with the Windows entry in `SHA256SUMS.txt`. Continue when they match.
 2. In File Explorer, choose **Extract All**. Open the extracted collection folder and double-click **LabPlayer.exe**. Keep the executable and its `artworks/` folder together.
 3. The executable is unsigned. If Windows SmartScreen displays an unfamiliar-publisher warning, **More info** shows the program details. Choose **Run anyway** only if you trust the download.
 
 ### Linux x64
 
-Download the [Linux x64 archive](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.3.1/LabPlayer-Showcase-Collection-linux-x64.tar.gz). From a terminal in the download folder, run:
+Download the [Linux x64 archive](https://github.com/Rari-One/rariware-lab/releases/download/lab-player-v0.4.0/LabPlayer-Showcase-Collection-linux-x64.tar.gz). From a terminal in the download folder, run:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS.txt
@@ -35,6 +35,8 @@ The archive preserves execute permission. If a file manager loses it while copyi
 **Linux compatibility.** Use a glibc-based x86-64 desktop with OpenGL graphics and an X11 display. XWayland is expected to provide the display on Wayland desktops. For sound, use PulseAudio or PipeWire with PulseAudio compatibility. Physical desktop launcher icons, PipeWire playback and Wayland configurations still need direct testing. ALSA-only audio is unverified. The executable imports unversioned glibc symbols. A minimum working glibc version has not been established.
 
 ## Release history
+
+[Lab Player v0.4.0](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.4.0) adds larger grids, up to 1,800 frames within the package limits, Ogg Vorbis playback, six celestial glyphs and two one-minute showcase pieces. The package format remains version 1.
 
 [Lab Player v0.3.1](https://github.com/Rari-One/rariware-lab/releases/tag/lab-player-v0.3.1) shipped on December 18, 2026 with **Display Layout** and the **L** shortcut. It runs existing version 1 packages without conversion. See [all releases](https://github.com/Rari-One/rariware-lab/releases) for earlier versions.
 
@@ -63,7 +65,7 @@ In your screen recorder, select the player, turn off cursor capture and crop any
 
 ## Open another artwork
 
-Drop a local `.rwl` onto the window. The player reads the file where you dropped it from and remembers its path until you quit. If you select that title again, the player reads the same file again. To keep a work in the library across launches, copy it into `artworks/` beside the executable. At startup the library shows wide and square works first, followed by **Vertical**, in filename order within each group. The showcase contains the five works listed below.
+Drop a local `.rwl` onto the window. The player reads the file where you dropped it from and remembers its path until you quit. If you select that title again, the player reads the same file again. To keep a work in the library across launches, copy it into `artworks/` beside the executable. At startup the library shows wide and square works first, followed by **Vertical**, in filename order within each group. The showcase contains the seven works listed below.
 
 You can also open a file from PowerShell. After building from the repository, try this from the `player/` folder:
 
@@ -102,6 +104,8 @@ Try the [two-frame recipe and package reference](PACKAGES.md), or explore one of
 | [The Twenty-Fifth Window](../twenty-fifth-window/) | Python, stereo | Layered scenery and beat-driven lights |
 | [Endpaper Tide](../endpaper-tide/) | JavaScript, silent | Combed ribbons of pixel color |
 | [Kelp Light](../kelp-light/) | Python, stereo | Vertical kelp forest with musical bubbles |
+| [Leadlight](../leadlight/) | Python, Ogg Vorbis | A boat crosses a stained-glass sea |
+| [The Cartographer's Sky](../the-cartographers-sky/) | Python, Ogg Vorbis | A quill maps stars in time with a celesta |
 
 ## Build and share
 
@@ -140,7 +144,7 @@ CGO_ENABLED=0 go build -trimpath -o lab-player .
 
 On a MacBook, F11 controls volume and Fn+F11 shows the desktop, so use **Ctrl+Cmd+F** for clean fullscreen. The [packages workflow](../.github/workflows/packages.yml) builds and tests the player on macOS too, and exports a work headless as a smoke test.
 
-The v0.3.1 showcase keeps the five works from v0.3.0. To reproduce that collection, copy `kelp-light/kelp-light.rwl` into the staged `artworks/` folder alongside the four original works. For a new portable distribution, select the collection with the maintainer and verify each selected package using the target player. Put the executable, `artworks/`, the [dependency notices](notices/), the [MIT license](../LICENSE) and the platform’s branding assets in one collection folder. Use a ZIP for Windows and a gzip-compressed tar archive for Linux, with the Linux executable set to mode 0755. Provide SHA-256 checksums for the final archives.
+The v0.4.0 showcase keeps the five works from v0.3.1 and adds Leadlight and The Cartographer's Sky. To reproduce it, start with the four packages in `player/artworks/` and copy `kelp-light/kelp-light.rwl`, `leadlight/leadlight.rwl` and `the-cartographers-sky/the-cartographers-sky.rwl` into the staged `artworks/` folder. For a new portable distribution, select the collection with the maintainer and verify each selected package using the target player. Put the executable, `artworks/`, the [dependency notices](notices/), the [MIT license](../LICENSE), the platform’s branding assets and a short `README.txt` with installation instructions in one collection folder. Use a ZIP for Windows and a gzip-compressed tar archive for Linux, with the Linux executable set to mode 0755. Provide SHA-256 checksums for the final archives.
 
 The [identity assets](identity/README.md) include the SVG masters, Linux desktop icon and instructions for regenerating the artwork.
 

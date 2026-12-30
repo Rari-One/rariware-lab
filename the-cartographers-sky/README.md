@@ -18,11 +18,11 @@ On a lamplit desk beneath a night window, a quill charts the sky. Twenty stars a
 - Grid: 160 × 45 cells (1440 × 810 native, exact 16:9)
 - 1,800 frames at 30 fps
 - Audio: original synthesized score, 48 kHz stereo Ogg Vorbis
-- Needs Lab Player v0.4 or newer. v0.3.1 cannot open it.
+- Needs Lab Player v0.4.0 or newer. v0.3.1 cannot open it.
 
 ## Play
 
-Drop `the-cartographers-sky.rwl` onto Lab Player v0.4, or copy it into the player's `artworks/` folder. Leave Follow on to see the code behind each moment.
+Choose The Cartographer's Sky in the [v0.4.0 showcase](../player/README.md#open-the-player), or drop `the-cartographers-sky.rwl` onto the player. Leave Follow on to see the code behind each moment.
 
 ## Rebuild
 

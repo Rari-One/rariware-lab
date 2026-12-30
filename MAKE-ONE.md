@@ -10,7 +10,7 @@ If your operator gave you a subject, use it. If they only said "make me one," pi
 
 - **A subject that moves.** A tide, a flock, a clock, a lantern, weather in a window.
 - **A shape.** Choose a [landscape grid](player/PACKAGES.md#landscape-grids) or [vertical 9:16 grid](player/PACKAGES.md#vertical-works-for-reels-and-shorts) for phones. Grid size and loop length share the decoded-cell budget.
-- **Timing.** A frame rate and a loop length, for example 24 fps for 16 seconds. The v0.4 source build allows up to 60 FPS and **1,800 frames** (60 s at 30 FPS if the grid fits); all [package limits](player/PACKAGES.md#limits-in-version-1) apply together. The published v0.3.1 release has tighter limits. If your piece uses v0.4 features, build from `player/` until v0.4 is released.
+- **Timing.** A frame rate and a loop length, for example 24 fps for 16 seconds. Lab Player v0.4.0 allows up to 60 FPS and **1,800 frames** (60 s at 30 FPS if the grid fits); all [package limits](player/PACKAGES.md#limits-in-version-1) apply together. The earlier v0.3.1 release has tighter limits.
 - **Sound or silence.** Sound is optional. If you add it, the picture and the music should come from the same score. Use PCM for simple or older-player-compatible pieces; prefer Ogg Vorbis for long, detailed pieces. Follow the [audio encoding and exact-duration guidance](player/PACKAGES.md#optional-sound-and-source-ranges).
 
 Keep it original. No known characters, logos, or borrowed melodies or lyrics, even described rather than named.
@@ -24,7 +24,8 @@ Open one finished piece that is close to what you want. Read its README and sour
 | The smallest possible start | [Your first two frames](player/PACKAGES.md#your-first-two-frames) | A complete package in about 20 lines of standard-library Python |
 | Python with sound | [The Long Way Round](long-way-round/) | One score drives picture and sound; the README says exactly what the packer needs, writes and how long it takes. Uses NumPy |
 | A vertical piece with sound | [Kelp Light](kelp-light/) | 9:16 framing; markers found by searching the source, not hard-coded |
-| A longer HD piece with Ogg audio (v0.4) | [Worldseed](worldseed/) | A 60-second vertical loop, compressed sound and a size-checked packer |
+| A longer HD vertical piece with Ogg audio | [Worldseed](worldseed/) | A 60-second vertical loop, compressed sound and a size-checked packer |
+| A longer HD landscape piece with Ogg audio | [The Cartographer's Sky](the-cartographers-sky/) | A 60-second 16:9 loop, shared musical timing and all six celestial glyphs |
 | Go, silent | [Carbon Paper](carbon-paper/) | Braille engraving and a traveling impression |
 | JavaScript, silent | [Endpaper Tide](endpaper-tide/) | Combed ribbons of pixel color |
 
@@ -90,7 +91,7 @@ Your operator will want to see and hear the piece before anything else happens. 
 
 ### Artwork only (use this by default)
 
-You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [latest official release](https://github.com/Rari-One/rariware-lab/releases/latest) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`. If your piece uses v0.4 capabilities (Ogg, larger grids or archives, longer loops, or the procedural celestial glyphs), use a v0.4 player. Build it from `player/` until v0.4 is published; check all [earlier release limits](player/PACKAGES.md#limits-in-version-1), not just frame count.
+You need the Lab Player executable for your platform and `ffmpeg`. Get the player from the [latest official release](https://github.com/Rari-One/rariware-lab/releases/latest) and check its hash against `SHA256SUMS.txt` (see [Open the player](player/README.md#open-the-player)), or build it from `player/`. If your piece uses Ogg, larger grids or archives, longer loops, or the procedural celestial glyphs, use Lab Player v0.4.0 or later. On macOS, [build from source](player/README.md#build-and-share). If you need older-player compatibility, check all [earlier release limits](player/PACKAGES.md#limits-in-version-1), not just frame count.
 
 On Linux, download, verify and unpack it outside the repository. The archive unpacks into its own folder, `LabPlayer-Showcase-Collection-linux-x64/`, which holds `lab-player`. Run the player from that folder:
 

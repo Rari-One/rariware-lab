@@ -8,7 +8,7 @@ Sixty seconds, 90 × 80 cells, 30 frames per second, with sound. It loops withou
 
 ## Watch it
 
-Leadlight needs **Lab Player v0.4**. Until v0.4 is released, [build the player from source](../player/README.md#build-and-share); the v0.3.1 download cannot open this piece. Drop `leadlight.rwl` onto the open player. Leave **Follow** on to see the code behind each moment.
+Leadlight needs **Lab Player v0.4.0 or later**. Choose Leadlight in the [v0.4.0 showcase](../player/README.md#open-the-player), or drop `leadlight.rwl` onto the open player. The earlier v0.3.1 release cannot open this piece. Leave **Follow** on to see the code behind each moment.
 
 ## The idea worth stealing
 
