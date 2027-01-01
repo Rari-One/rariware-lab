@@ -16,7 +16,7 @@ import (
 	"golang.org/x/image/font/opentype"
 )
 
-// TestRepositoryPackages loads every .rwl in the repository (and in RWL_DIR,
+// TestRepositoryPackages loads every .rwl and .rwl2 in the repository (and in RWL_DIR,
 // when set) with the player's own loader.
 func TestRepositoryPackages(t *testing.T) {
 	roots := []string{".."}
@@ -32,7 +32,7 @@ func TestRepositoryPackages(t *testing.T) {
 			if d.IsDir() && d.Name() == ".git" {
 				return filepath.SkipDir
 			}
-			if !d.IsDir() && strings.EqualFold(filepath.Ext(path), ".rwl") {
+			if !d.IsDir() && (strings.EqualFold(filepath.Ext(path), ".rwl") || isRaster(path)) {
 				found++
 				if _, e := readPackage(path); e != nil {
 					t.Errorf("%s: %v", path, e)

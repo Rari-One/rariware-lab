@@ -155,6 +155,7 @@ func (g *player) pollLoading(enter bool) {
 		g.cancelLoading()
 		g.ready = nil
 		if result.request != g.wanted {
+			result.work.stream.close()
 			g.startRead()
 			return
 		}
@@ -175,6 +176,7 @@ func (g *player) pollLoading(enter bool) {
 			}
 			return
 		}
+		result.work.stream.close()
 		if i < len(pieces) {
 			if g.failed == nil {
 				g.failed = make(map[int]bool)
@@ -192,4 +194,14 @@ func (g *player) pollLoading(enter bool) {
 		}
 	default:
 	}
+}
+
+func (g *player) closeLibrary() {
+	g.cancelLoading()
+	if g.ready != nil {
+		result := <-g.ready
+		result.work.stream.close()
+		g.ready = nil
+	}
+	g.stream.close()
 }

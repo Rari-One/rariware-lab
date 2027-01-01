@@ -25,6 +25,9 @@ func (g *player) stopTrack() {
 	}
 }
 func (g *player) togglePause() {
+	if g.damaged {
+		return
+	}
 	g.since = g.elapsed()
 	g.paused = !g.paused
 	g.start = time.Now()
@@ -41,6 +44,12 @@ func (g *player) restart() error {
 }
 
 func (g *player) seekFrame(frame int) error {
+	if g.damaged {
+		return nil
+	}
+	if g.stream != nil && !g.showRaster(frame) {
+		return nil
+	}
 	fps := int64(pieces[g.id].fps)
 	// Seek to the first PCM sample in the frame. Round up again when
 	// converting to nanoseconds so the audio backend cannot round it back.

@@ -29,8 +29,8 @@ func (g *player) openPath(path string) {
 
 func (g *player) requestPath(path string) {
 	abs, err := filepath.Abs(path)
-	if err != nil || !strings.EqualFold(filepath.Ext(path), ".rwl") {
-		g.showError("Choose a .rwl artwork file: " + filepath.Base(path))
+	if err != nil || (!strings.EqualFold(filepath.Ext(path), ".rwl") && !isRaster(path)) {
+		g.showError("Choose a .rwl or .rwl2 artwork file: " + filepath.Base(path))
 		return
 	}
 	for i, p := range pieces {
@@ -49,13 +49,13 @@ func (g *player) requestPath(path string) {
 func (g *player) openDrop(files fs.FS) {
 	entries, err := fs.ReadDir(files, ".")
 	if err != nil || len(entries) != 1 {
-		g.showError("Drop one .rwl artwork at a time.")
+		g.showError("Drop one artwork at a time.")
 		return
 	}
 	entry := entries[0]
 	path, ok := entry.(e.AbsPather)
 	if !ok || entry.IsDir() {
-		g.showError("Choose a .rwl artwork file: " + entry.Name())
+		g.showError("Choose a .rwl or .rwl2 artwork file: " + entry.Name())
 		return
 	}
 	g.openPath(path.AbsPath())

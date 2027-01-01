@@ -46,8 +46,16 @@ func (g *player) activate(i int, p loaded, makeTrack func([]byte) (*audio.Player
 		g.showError("Audio unavailable for " + filepath.Base(p.path))
 		return err
 	}
-	pixels := make([]byte, p.w*p.h*9*18*4)
-	tex := e.NewImage(p.w*9, p.h*18)
+	w, h := p.native()
+	pixels := make([]byte, w*h*4)
+	tex := e.NewImage(w, h)
+	if p.stream != nil {
+		p.stream.rgba(pixels)
+		g.upload = true
+	}
+	g.stream.close()
+	g.stream = p.stream
+	g.damaged = false
 	g.stopTrack()
 	g.sound = next
 	if i == len(pieces) {
@@ -61,6 +69,10 @@ func (g *player) activate(i int, p loaded, makeTrack func([]byte) (*audio.Player
 	g.scrubbing = false
 	g.dragging = false
 	g.last = -1
+	if g.stream != nil {
+		g.last = 0
+		g.prefetch()
+	}
 	g.raw = p.raw
 	g.lines = p.lines
 	g.line = 0
@@ -92,6 +104,12 @@ func (g *player) elapsed() time.Duration {
 	return g.since + time.Since(g.start)
 }
 func (g *player) frame() int {
+	if g.stream != nil || g.damaged {
+		return g.last
+	}
+	return g.clockFrame()
+}
+func (g *player) clockFrame() int {
 	p := pieces[g.id]
 	return int(g.elapsed()*time.Duration(p.fps)/time.Second) % p.count
 }
@@ -166,6 +184,9 @@ func (g *player) Update() error {
 	key := inpututil.IsKeyJustPressed
 	now := time.Now()
 	g.pollLoading(key(e.KeyEnter))
+	if g.stream != nil {
+		g.showRaster(g.clockFrame())
+	}
 	// Test the previous hint before movement can reveal it on this same click.
 	exitClick := click && g.artExitHit(now, x, y)
 	if g.full && !g.capture {
@@ -403,7 +424,8 @@ func (g *player) Draw(s *e.Image) {
 	if g.tex != nil && bottom > top {
 		g.paint()
 		p := pieces[g.id]
-		aw, ah := float64(p.w*9), float64(p.h*18)
+		nw, nh := p.native()
+		aw, ah := float64(nw), float64(nh)
 		scale := math.Min(float64(artRight-artLeft)/aw, float64(bottom-top)/ah)
 		x0 := float64(artLeft) + (float64(artRight-artLeft)-aw*scale)/2
 		y0 := float64(top) + (float64(bottom-top)-ah*scale)/2

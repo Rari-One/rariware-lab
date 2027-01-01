@@ -67,7 +67,7 @@ In your screen recorder, select the player, turn off cursor capture and crop any
 
 Drop a local `.rwl` onto the window. The player reads the file where you dropped it from and remembers its path until you quit. If you select that title again, the player reads the same file again. To keep a work in the library across launches, copy it into `artworks/` beside the executable. At startup the library shows wide and square works first, followed by **Vertical**, in filename order within each group. The showcase contains the seven works listed below.
 
-Released v0.4.0 validates packages at startup. This engineering branch lists titles before checking the contents. If a work fails to open, the current work keeps its playback state. Select the **[Retry]** card to try again, or use the bracket keys to move past it. The player tries up to three works automatically at startup. If it stops, choose a title yourself. For very large folders, press Enter when prompted to continue scanning.
+Released v0.4.0 validates packages at startup. This engineering branch lists titles before checking the contents. It also previews [lossless RGB packages](RASTER.md) alongside existing cell artwork. If a work fails to open, the current work keeps its playback state. Select the **[Retry]** card to try again, or use the bracket keys to move past it. The player tries up to three works automatically at startup. If it stops, choose a title yourself. For very large folders, press Enter when prompted to continue scanning.
 
 You can also open a file from PowerShell. After building from the repository, try this from the `player/` folder:
 

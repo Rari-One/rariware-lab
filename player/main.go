@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 
 	"encoding/binary"
 
@@ -22,6 +23,9 @@ import (
 var mono []byte
 
 type player struct {
+	stream  *rasterReader
+	damaged bool
+	upload  bool
 	loading
 	id, last int
 	view
@@ -230,6 +234,15 @@ func paintCell(pixels []byte, cols, i int, v []byte, a *image.Alpha, bg [3]byte)
 
 func (g *player) paint() {
 	p := pieces[g.id]
+	if p.raster {
+		// Updates can outnumber draws. Only queue a texture upload when
+		// presenting, even during rapid switching or a minimized window.
+		if g.upload {
+			g.tex.WritePixels(g.pixels)
+			g.upload = false
+		}
+		return
+	}
 	n := g.frame()
 	if n != g.last {
 		stride := p.w * p.h * 5
@@ -254,6 +267,17 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "-verify" {
+		if len(os.Args) != 3 {
+			fmt.Fprintln(os.Stderr, "usage: lab-player -verify FILE")
+			os.Exit(2)
+		}
+		if _, err := readPackage(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "-export" {
 		// Headless: no window, no sound device. See export.go.
 		os.Exit(exportCommand(face, os.Args[2:], os.Stdout, os.Stderr))
@@ -265,7 +289,7 @@ func main() {
 	}
 	g.libraryDir = filepath.Join(filepath.Dir(exe), "artworks")
 	g.beginScan(os.Args[1:])
-	defer g.cancelLoading()
+	defer g.closeLibrary()
 	defer g.stopTrack()
 	g.nav = true
 	setWindowIcon()

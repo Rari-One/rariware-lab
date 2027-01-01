@@ -43,6 +43,7 @@ type manifest struct {
 	Markers                          []marker
 }
 type piece struct {
+	raster           bool
 	name, path       string
 	w, h, fps, count int
 	bg               [3]byte
@@ -50,6 +51,7 @@ type piece struct {
 	markers          []marker
 }
 type loaded struct {
+	stream *rasterReader
 	piece
 	raw, pcm []byte
 	lines    [][]string
@@ -58,11 +60,22 @@ type loaded struct {
 var pieces []piece
 
 func readPackage(path string) (loaded, error) {
-	return inspectPackage(context.Background(), path, true)
+	ctx := context.Background()
+	w, err := inspectPackage(ctx, path, true)
+	if err == nil && w.stream != nil {
+		err = w.verify(ctx)
+		w.stream.close()
+		w.stream = nil
+	}
+	return w, err
 }
 
-// A probe reads only the manifest. Never use its result for playback.
+// A probe reads metadata only. With full=true the caller owns any
+// returned stream. Playback stages frame zero and verifies the rest on demand.
 func inspectPackage(ctx context.Context, path string, full bool) (loaded, error) {
+	if isRaster(path) {
+		return readRaster(ctx, path, full)
+	}
 	var out loaded
 	bad := fmt.Errorf("invalid or oversized package")
 	st, err := os.Lstat(path)
@@ -126,7 +139,7 @@ func inspectPackage(ctx context.Context, path string, full bool) (loaded, error)
 	if e != nil || len(bg) != 3 {
 		return out, bad
 	}
-	out.piece = piece{m.Title, path, m.Cols, m.Rows, m.FPS, m.Frames, [3]byte(bg), m.Sources, m.Markers}
+	out.piece = piece{false, m.Title, path, m.Cols, m.Rows, m.FPS, m.Frames, [3]byte(bg), m.Sources, m.Markers}
 	size := m.Cols * m.Rows * m.Frames * 5
 	if size > maxFramesBytes {
 		return out, bad
@@ -214,8 +227,8 @@ func inspectPackage(ctx context.Context, path string, full bool) (loaded, error)
 	return out, nil
 }
 
-// Keep only the lexicographically first 128 candidates, even when the
-// filesystem returns names out of order. Read in cancellable batches.
+// Reserve the first 128 seats for legacy names. New files fill spare
+// seats, then both kinds share filename ordering and orientation groups.
 func scanLibrary(ctx context.Context, dir string, full bool, more func() bool) (items []piece, skipped int, err error) {
 	d, err := os.Open(dir)
 	if err != nil {
@@ -235,10 +248,15 @@ func scanLibrary(ctx context.Context, dir string, full bool, more func() bool) (
 		batch, e := d.ReadDir(128)
 		for _, f := range batch {
 			name := f.Name()
-			if !strings.EqualFold(filepath.Ext(name), ".rwl") {
+			if !strings.EqualFold(filepath.Ext(name), ".rwl") && !isRaster(name) {
 				continue
 			}
-			at := sort.SearchStrings(names, name)
+			at := sort.Search(len(names), func(i int) bool {
+				if isRaster(names[i]) != isRaster(name) {
+					return isRaster(names[i])
+				}
+				return names[i] >= name
+			})
 			names = append(names, "")
 			copy(names[at+1:], names[at:])
 			names[at] = name
@@ -261,11 +279,16 @@ func scanLibrary(ctx context.Context, dir string, full bool, more func() bool) (
 			seen = 0
 		}
 	}
+	sort.Strings(names)
 	for _, name := range names {
 		if ctx.Err() != nil {
 			return nil, 0, ctx.Err()
 		}
 		p, e := inspectPackage(ctx, filepath.Join(dir, name), full)
+		if p.stream != nil {
+			e = p.verify(ctx)
+			p.stream.close()
+		}
 		if e != nil {
 			skipped++
 			continue
