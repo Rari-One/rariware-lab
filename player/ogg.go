@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -674,6 +675,9 @@ func validateVorbisSetup(p []byte, blocksize1 int) (vorbisSetupInfo, error) {
 // guaranteed read progress, and protection against panics or unbounded
 // allocations on malformed inputs.
 func decodeOgg(data []byte, expectedSamples int) (pcm []byte, err error) {
+	return decodeOggContext(context.Background(), data, expectedSamples)
+}
+func decodeOggContext(ctx context.Context, data []byte, expectedSamples int) (pcm []byte, err error) {
 	audioPackets, err := validateOggVorbis(data, expectedSamples)
 	if err != nil {
 		return nil, err
@@ -700,6 +704,9 @@ func decodeOgg(data []byte, expectedSamples int) (pcm []byte, err error) {
 	got := 0
 	maxReads := audioPackets + expectedFloats/len(chunk) + 64
 	for reads := 0; ; reads++ {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if reads > maxReads {
 			return nil, fmt.Errorf("audio.ogg exceeded decode step limit")
 		}

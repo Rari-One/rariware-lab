@@ -2,7 +2,9 @@
 
 This reference describes the version 1 package format supported by [Lab Player v0.4.0](README.md#open-the-player). The earlier v0.3.1 player has tighter limits and supports PCM audio only; see [Limits in version 1](#limits-in-version-1).
 
-Extract the whole portable release. To try a package once, drop its `.rwl` file onto the open player. To include it every time you launch the player, put it in `artworks/` beside the player executable. At startup the library lists accepted packages in filename order within each group and shows how many files it skipped.
+Extract the whole portable release. To try a package once, drop its `.rwl` file onto the open player. To include it every time you launch the player, put it in `artworks/` beside the player executable. The library checks the first 128 candidate filenames in sorted order and shows how many it skipped. It reads ZIP metadata and manifests to list titles in filename order within each group. In large directories, press Enter to continue after each 4,096 entries. Dropping a work at that prompt ends the scan and opens just that work.
+
+Cards are provisional. Opening a work checks its frames, audio, source and markers from disk. A failed card stays available for retry. Startup attempts at most three works, counting a command-line selection, and schedules no further automatic attempts after one second of opening. A read already in progress can take longer. Export and the repository tests still validate the entire selected package.
 
 ## Your first two frames
 

@@ -3,14 +3,17 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -55,17 +58,30 @@ type loaded struct {
 var pieces []piece
 
 func readPackage(path string) (loaded, error) {
+	return inspectPackage(context.Background(), path, true)
+}
+
+// A probe reads only the manifest. Never use its result for playback.
+func inspectPackage(ctx context.Context, path string, full bool) (loaded, error) {
 	var out loaded
 	bad := fmt.Errorf("invalid or oversized package")
 	st, err := os.Lstat(path)
 	if err != nil || !st.Mode().IsRegular() || st.Size() > maxArchiveBytes {
 		return out, bad
 	}
-	z, err := zip.OpenReader(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return out, err
 	}
-	defer z.Close()
+	defer file.Close()
+	opened, err := file.Stat()
+	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(st, opened) || opened.Size() != st.Size() {
+		return out, bad
+	}
+	z, err := openArchive(ctx, file, opened.Size())
+	if err != nil {
+		return out, err
+	}
 	if len(z.File) > maxEntries {
 		return out, bad
 	}
@@ -76,9 +92,13 @@ func readPackage(path string) (loaded, error) {
 		}
 		files[f.Name] = f
 	}
+	valid := func(name string, limit int) bool {
+		f := files[name]
+		return f != nil && f.Flags&1 == 0 && (f.Method == zip.Store || f.Method == zip.Deflate) && f.UncompressedSize64 <= uint64(limit) && f.CompressedSize64 <= uint64(st.Size())
+	}
 	read := func(name string, limit int) ([]byte, error) {
 		f := files[name]
-		if f == nil || f.UncompressedSize64 > uint64(limit) {
+		if !valid(name, limit) || ctx.Err() != nil {
 			return nil, bad
 		}
 		r, e := f.Open()
@@ -86,11 +106,16 @@ func readPackage(path string) (loaded, error) {
 			return nil, e
 		}
 		defer r.Close()
-		b, e := io.ReadAll(io.LimitReader(r, int64(limit+1)))
-		if len(b) > limit {
+		b := make([]byte, int(f.UncompressedSize64))
+		// ReadFull alone can hide a checksum error returned with the last byte.
+		if _, e = io.ReadFull(r, b); e != nil {
+			return nil, e
+		}
+		var extra [1]byte
+		if n, end := r.Read(extra[:]); n != 0 || end != io.EOF || crc32.ChecksumIEEE(b) != f.CRC32 {
 			return nil, bad
 		}
-		return b, e
+		return b, nil
 	}
 	b, err := read("manifest.json", maxManifestSize)
 	var m manifest
@@ -106,16 +131,10 @@ func readPackage(path string) (loaded, error) {
 	if size > maxFramesBytes {
 		return out, bad
 	}
-	out.raw, err = read("frames.bin", size)
-	if err != nil || len(out.raw) != size {
+	if !valid("frames.bin", size) || files["frames.bin"].UncompressedSize64 != uint64(size) {
 		return out, bad
 	}
-	for i := 0; i < size; i += 5 {
-		v := rune(binary.LittleEndian.Uint16(out.raw[i:]))
-		if unicode.IsControl(v) || !utf8.ValidRune(v) {
-			return out, bad
-		}
-	}
+	var expectedSamples, length int
 	if m.Audio != "" {
 		if m.Audio != "audio.pcm" && m.Audio != "audio.ogg" {
 			return out, fmt.Errorf("unsupported audio member %q", m.Audio)
@@ -124,11 +143,41 @@ func readPackage(path string) (loaded, error) {
 		if samples%m.FPS != 0 {
 			return out, fmt.Errorf("audio length cannot match loop at %d fps", m.FPS)
 		}
-		expectedSamples := samples / m.FPS
-		length := expectedSamples * 4
+		expectedSamples = samples / m.FPS
+		length = expectedSamples * 4
 		if length > maxAudioBytes {
 			return out, fmt.Errorf("decoded audio exceeds %d MiB limit", maxAudioBytes>>20)
 		}
+		if !valid(m.Audio, maxAudioBytes) || (m.Audio == "audio.pcm" && files[m.Audio].UncompressedSize64 != uint64(length)) {
+			return out, bad
+		}
+	}
+	counts := map[string]int{}
+	for _, name := range m.Sources {
+		if !valid(name, 256<<10) || !strings.HasPrefix(name, "source/") || counts[name] != 0 || len(name) > 160 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+			return out, bad
+		}
+		counts[name] = -1
+	}
+	if !full {
+		out.sources = nil
+		out.markers = nil
+		return out, nil
+	}
+	out.raw, err = read("frames.bin", size)
+	if err != nil || len(out.raw) != size {
+		return out, bad
+	}
+	for i := 0; i < size; i += 5 {
+		if i%(5*65536) == 0 && ctx.Err() != nil {
+			return out, ctx.Err()
+		}
+		v := rune(binary.LittleEndian.Uint16(out.raw[i:]))
+		if unicode.IsControl(v) || !utf8.ValidRune(v) {
+			return out, bad
+		}
+	}
+	if m.Audio != "" {
 		if m.Audio == "audio.pcm" {
 			out.pcm, err = read(m.Audio, length)
 			if err != nil || len(out.pcm) != length {
@@ -139,17 +188,13 @@ func readPackage(path string) (loaded, error) {
 			if oggErr != nil {
 				return out, fmt.Errorf("audio.ogg missing or oversized")
 			}
-			out.pcm, err = decodeOgg(oggData, expectedSamples)
+			out.pcm, err = decodeOggContext(ctx, oggData, expectedSamples)
 			if err != nil {
 				return out, err
 			}
 		}
 	}
-	counts := map[string]int{}
 	for _, s := range m.Sources {
-		if !strings.HasPrefix(s, "source/") || counts[s] != 0 || len(s) > 160 || strings.IndexFunc(s, unicode.IsControl) >= 0 {
-			return out, bad
-		}
 		b, e := read(s, 256<<10)
 		if e != nil || !utf8.Valid(b) || bytes.ContainsRune(b, 0) {
 			return out, bad
@@ -168,30 +213,64 @@ func readPackage(path string) (loaded, error) {
 	}
 	return out, nil
 }
-func discover(dir string) (skipped int, err error) {
-	entries, err := os.ReadDir(dir)
+
+// Keep only the lexicographically first 128 candidates, even when the
+// filesystem returns names out of order. Read in cancellable batches.
+func scanLibrary(ctx context.Context, dir string, full bool, more func() bool) (items []piece, skipped int, err error) {
+	d, err := os.Open(dir)
 	if err != nil {
-		// Windows can report a missing path when an ordinary file occupies
-		// the directory's location.
-		if st, statErr := os.Stat(dir); statErr == nil && !st.IsDir() {
-			return 0, fmt.Errorf("%s is not a directory", dir)
-		}
-		return 0, err
+		return nil, 0, err
 	}
-	for _, f := range entries {
-		if !strings.EqualFold(filepath.Ext(f.Name()), ".rwl") {
-			continue
+	defer d.Close()
+	st, err := d.Stat()
+	if err != nil || !st.IsDir() {
+		return nil, 0, fmt.Errorf("%s is not a directory", dir)
+	}
+	names := make([]string, 0, 129)
+	seen := 0
+	for {
+		if ctx.Err() != nil {
+			return nil, 0, ctx.Err()
 		}
-		if len(pieces)+skipped >= 128 {
-			skipped++
-			continue
+		batch, e := d.ReadDir(128)
+		for _, f := range batch {
+			name := f.Name()
+			if !strings.EqualFold(filepath.Ext(name), ".rwl") {
+				continue
+			}
+			at := sort.SearchStrings(names, name)
+			names = append(names, "")
+			copy(names[at+1:], names[at:])
+			names[at] = name
+			if len(names) > 128 {
+				names = names[:128]
+				skipped++
+			}
 		}
-		p, e := readPackage(filepath.Join(dir, f.Name()))
+		if e == io.EOF {
+			break
+		}
+		if e != nil {
+			return nil, 0, e
+		}
+		seen += len(batch)
+		if seen >= 4096 && more != nil {
+			if !more() {
+				return nil, 0, context.Canceled
+			}
+			seen = 0
+		}
+	}
+	for _, name := range names {
+		if ctx.Err() != nil {
+			return nil, 0, ctx.Err()
+		}
+		p, e := inspectPackage(ctx, filepath.Join(dir, name), full)
 		if e != nil {
 			skipped++
 			continue
 		}
-		pieces = append(pieces, p.piece)
+		items = append(items, p.piece)
 	}
 	return
 }

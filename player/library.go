@@ -14,6 +14,20 @@ import (
 )
 
 func (g *player) openPath(path string) {
+	g.autoUntil = time.Time{}
+	g.firstError = ""
+	if g.ready != nil {
+		g.cancelLoading()
+		g.wanted = nil
+	}
+	if g.scan != nil && !g.waiting {
+		g.initial = path
+		return
+	}
+	g.requestPath(path)
+}
+
+func (g *player) requestPath(path string) {
 	abs, err := filepath.Abs(path)
 	if err != nil || !strings.EqualFold(filepath.Ext(path), ".rwl") {
 		g.showError("Choose a .rwl artwork file: " + filepath.Base(path))
@@ -21,7 +35,7 @@ func (g *player) openPath(path string) {
 	}
 	for i, p := range pieces {
 		if abs == p.path || runtime.GOOS == "windows" && strings.EqualFold(abs, p.path) {
-			g.selectPiece(i)
+			g.queue(i, abs)
 			return
 		}
 	}
@@ -29,7 +43,7 @@ func (g *player) openPath(path string) {
 		g.showError("Library is full. Could not open " + filepath.Base(path))
 		return
 	}
-	g.loadPiece(len(pieces), abs)
+	g.queue(len(pieces), abs)
 }
 
 func (g *player) openDrop(files fs.FS) {
@@ -54,7 +68,10 @@ func (g *player) moveWork(delta int) {
 	// Step through works in library order, so the Vertical group comes
 	// after the landscape works.
 	order := g.order()
-	if g.tex == nil {
+	cursor := g.id
+	if g.cursor != nil {
+		cursor = *g.cursor
+	} else if g.tex == nil {
 		i := 0
 		if delta < 0 {
 			i = len(order) - 1
@@ -64,7 +81,7 @@ func (g *player) moveWork(delta int) {
 	}
 	at := 0
 	for i, id := range order {
-		if id == g.id {
+		if id == cursor {
 			at = i
 		}
 	}
@@ -73,10 +90,18 @@ func (g *player) moveWork(delta int) {
 
 func (g *player) emptyMessage() string {
 	switch {
+	case g.waiting:
+		return "Large folder. Press Enter to scan the next 4,096 names or drop a work to stop scanning."
+	case g.scan != nil:
+		return "Reading artwork titles…"
+	case g.wanted != nil:
+		return "Opening artwork…"
 	case errors.Is(g.libraryErr, fs.ErrNotExist):
 		return "Couldn’t find the artworks folder beside the player. If you downloaded the showcase, extract the whole archive and open the player again. You can also drop a .rwl file here."
 	case g.libraryErr != nil:
 		return "Couldn’t read the artworks folder: " + g.libraryDir
+	case len(pieces) > 0 && len(g.failed) == len(pieces):
+		return "No works opened. Select a title to retry or drop another .rwl file here."
 	case len(pieces) > 0:
 		return "Choose a work from the library or drop a .rwl file here."
 	case g.skipped > 0:

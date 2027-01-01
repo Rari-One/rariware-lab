@@ -40,21 +40,14 @@ type view struct {
 	guide, capture                            bool
 }
 
-func (g *player) selectPiece(i int) error {
-	return g.loadPiece(i, pieces[i].path)
-}
-
-func (g *player) loadPiece(i int, path string) error {
-	p, err := readPackage(path)
+func (g *player) activate(i int, p loaded, makeTrack func([]byte) (*audio.Player, error)) error {
+	next, err := makeTrack(p.pcm)
 	if err != nil {
-		g.showError("Could not open " + filepath.Base(path))
+		g.showError("Audio unavailable for " + filepath.Base(p.path))
 		return err
 	}
-	next, err := openTrack(p.pcm)
-	if err != nil {
-		g.showError("Audio unavailable for " + filepath.Base(path))
-		return err
-	}
+	pixels := make([]byte, p.w*p.h*9*18*4)
+	tex := e.NewImage(p.w*9, p.h*18)
 	g.stopTrack()
 	g.sound = next
 	if i == len(pieces) {
@@ -79,11 +72,11 @@ func (g *player) loadPiece(i int, path string) error {
 	g.since = 0
 	g.start = time.Now()
 	g.status = ""
-	g.pixels = make([]byte, p.w*p.h*9*18*4)
+	g.pixels = pixels
 	if g.tex != nil {
 		g.tex.Deallocate()
 	}
-	g.tex = e.NewImage(p.w*9, p.h*18)
+	g.tex = tex
 	if g.sound != nil {
 		g.sound.Play()
 	}
@@ -172,6 +165,7 @@ func (g *player) Update() error {
 	click := inpututil.IsMouseButtonJustPressed(e.MouseButtonLeft)
 	key := inpututil.IsKeyJustPressed
 	now := time.Now()
+	g.pollLoading(key(e.KeyEnter))
 	// Test the previous hint before movement can reveal it on this same click.
 	exitClick := click && g.artExitHit(now, x, y)
 	if g.full && !g.capture {

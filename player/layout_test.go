@@ -467,9 +467,8 @@ func TestUnregisteredPortraitPlayback(t *testing.T) {
 	}
 	g := player{view: view{nav: true}}
 	g.Layout(1180, 860)
-	if err := g.selectPiece(0); err != nil {
-		t.Fatal(err)
-	}
+	g.selectPiece(0)
+	waitForLoad(t, &g)
 	defer g.stopTrack()
 	defer g.tex.Deallocate()
 	if !g.sideBySide() || g.sound == nil {

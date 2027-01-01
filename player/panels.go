@@ -81,7 +81,11 @@ func (g *player) layoutCards() {
 				g.groupTop = g.cardHeight
 				g.cardHeight += groupHeight
 			}
-			lines := wrapText(strings.TrimSpace(p.name), cols)
+			title := strings.TrimSpace(p.name)
+			if g.failed[i] {
+				title = "[Retry] " + title
+			}
+			lines := wrapText(title, cols)
 			h := len(lines)*19 + 12
 			g.cards[i] = libraryCard{g.cardHeight, h, lines}
 			g.cardHeight += h + 4
@@ -135,7 +139,9 @@ func (g *player) drawLibrary(s *e.Image) {
 	p := g.colors()
 	w := g.left()
 	heading := "ARTWORKS"
-	if g.skipped > 0 {
+	if g.wanted != nil {
+		heading = "OPENING…"
+	} else if g.skipped > 0 {
 		count := fmt.Sprintf("%d skipped", g.skipped)
 		heading += "  " + count
 		if len(heading)*9 > w-20 {

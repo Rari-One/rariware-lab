@@ -146,6 +146,7 @@ func TestSessionOpeningAndNavigation(t *testing.T) {
 	for _, delta := range []int{-1, 1} {
 		empty := player{}
 		empty.moveWork(delta)
+		waitForLoad(t, &empty)
 		want := 0
 		if delta < 0 {
 			want = len(pieces) - 1
@@ -156,14 +157,17 @@ func TestSessionOpeningAndNavigation(t *testing.T) {
 		}
 	}
 	g.moveWork(1)
+	waitForLoad(t, &g)
 	g.full = true
 	for _, want := range []int{3, 2, 1, 0} {
 		g.moveWork(-1)
+		waitForLoad(t, &g)
 		if g.id != want || !g.full || g.follow != (len(pieces[want].markers) > 0) {
 			t.Fatalf("previous work %d: %+v", want, g.status)
 		}
 	}
 	g.moveWork(1)
+	waitForLoad(t, &g)
 	if g.id != 1 {
 		t.Fatal("next work", g.status)
 	}
@@ -172,6 +176,7 @@ func TestSessionOpeningAndNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.openPath(external)
+	waitForLoad(t, &g)
 	if len(pieces) != 5 || g.id != 4 || g.sound == nil || !g.follow {
 		t.Fatal("open sounding work", g.status)
 	}
@@ -195,17 +200,21 @@ func TestSessionOpeningAndNavigation(t *testing.T) {
 	}
 	sound := g.sound
 	g.openPath(filepath.Join(t.TempDir(), "missing.rwl"))
+	waitForLoad(t, &g)
 	if !strings.Contains(g.status, "missing.rwl") || g.sound != sound || !g.paused || g.id != 4 || len(pieces) != 5 {
 		t.Fatal("failed open changed playback", g.status)
 	}
 	g.openPath(external)
+	waitForLoad(t, &g)
 	if len(pieces) != 5 || !g.follow || g.status != "" {
 		t.Fatal("reopen", g.status)
 	}
 	g.openPath(pieces[0].path)
+	waitForLoad(t, &g)
 	pieces = pieces[:1]
 	g.togglePause()
 	g.moveWork(1)
+	waitForLoad(t, &g)
 	if !g.paused || g.id != 0 {
 		t.Fatal("single work restarted")
 	}
@@ -240,8 +249,23 @@ func TestDroppedArtwork(t *testing.T) {
 	g := player{}
 	d := desktopDrop{entries: []fs.DirEntry{desktopEntry{fs.FileInfoToDirEntry(info), path}}}
 	g.openDrop(d)
+	waitForLoad(t, &g)
 	g.openDrop(d)
+	waitForLoad(t, &g)
 	if len(pieces) != 1 || pieces[0].path != path || g.tex == nil {
 		t.Fatal("drop", g.status)
+	}
+}
+
+func waitForLoad(t *testing.T, g *player) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for g.scan != nil || g.ready != nil {
+		if time.Now().After(deadline) {
+			g.cancelLoading()
+			t.Fatal("loading timed out")
+		}
+		g.pollLoading(false)
+		time.Sleep(time.Millisecond)
 	}
 }

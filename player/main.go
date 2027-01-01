@@ -22,6 +22,7 @@ import (
 var mono []byte
 
 type player struct {
+	loading
 	id, last int
 	view
 	raw, pixels []byte
@@ -263,23 +264,14 @@ func main() {
 		panic(err)
 	}
 	g.libraryDir = filepath.Join(filepath.Dir(exe), "artworks")
-	g.skipped, g.libraryErr = discover(g.libraryDir)
+	g.beginScan(os.Args[1:])
+	defer g.cancelLoading()
 	defer g.stopTrack()
 	g.nav = true
 	setWindowIcon()
 	e.SetWindowTitle("RariWare Lab Player")
 	e.SetWindowSize(1180, 860)
 	e.SetWindowResizingMode(e.WindowResizingModeEnabled)
-	if len(os.Args) > 1 {
-		g.openPath(os.Args[1])
-	}
-	if g.tex == nil && len(pieces) > 0 {
-		openError := g.status
-		g.selectPiece(g.order()[0])
-		if openError != "" {
-			g.status = openError
-		}
-	}
 	if err = e.RunGameWithOptions(&g, &e.RunGameOptions{X11ClassName: "lab-player", X11InstanceName: "lab-player"}); err != nil {
 		panic(err)
 	}
