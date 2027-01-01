@@ -76,6 +76,10 @@ func TestProvisionalCardsAndStartupBudget(t *testing.T) {
 	if g.id != 0 || g.failed[0] {
 		t.Fatal("retry failed")
 	}
+	g.layoutCards()
+	if title := strings.Join(g.cards[0].lines, " "); title != "Test" {
+		t.Fatalf("repaired card title = %q, want Test", title)
+	}
 	g.tex.Deallocate()
 }
 

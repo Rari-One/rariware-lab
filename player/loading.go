@@ -163,7 +163,10 @@ func (g *player) pollLoading(enter bool) {
 		if result.err != nil {
 			g.showError("Could not open " + filepath.Base(result.request.path))
 		} else if g.activate(i, result.work, openTrack) == nil {
-			delete(g.failed, i)
+			if g.failed[i] {
+				delete(g.failed, i)
+				g.cardWidth = 0 // activate cached the title before the retry succeeded.
+			}
 			g.cursor = nil
 			g.autoUntil = time.Time{}
 			if g.firstError != "" {
