@@ -30,7 +30,7 @@ func (g *player) openPath(path string) {
 func (g *player) requestPath(path string) {
 	abs, err := filepath.Abs(path)
 	if err != nil || (!strings.EqualFold(filepath.Ext(path), ".rwl") && !isRaster(path)) {
-		g.showError("Choose a .rwl or .rwl2 artwork file: " + filepath.Base(path))
+		g.showError("Choose a .rwl or experimental .rwl2 file: " + filepath.Base(path))
 		return
 	}
 	for i, p := range pieces {
@@ -49,13 +49,13 @@ func (g *player) requestPath(path string) {
 func (g *player) openDrop(files fs.FS) {
 	entries, err := fs.ReadDir(files, ".")
 	if err != nil || len(entries) != 1 {
-		g.showError("Drop one artwork at a time.")
+		g.showError("Drop one .rwl or experimental .rwl2 file at a time.")
 		return
 	}
 	entry := entries[0]
 	path, ok := entry.(e.AbsPather)
 	if !ok || entry.IsDir() {
-		g.showError("Choose a .rwl or .rwl2 artwork file: " + entry.Name())
+		g.showError("Choose a .rwl or experimental .rwl2 file: " + entry.Name())
 		return
 	}
 	g.openPath(path.AbsPath())
@@ -97,17 +97,17 @@ func (g *player) emptyMessage() string {
 	case g.wanted != nil:
 		return "Opening artwork…"
 	case errors.Is(g.libraryErr, fs.ErrNotExist):
-		return "Couldn’t find the artworks folder beside the player. If you downloaded the showcase, extract the whole archive and open the player again. You can also drop a .rwl file here."
+		return "Couldn’t find the artworks folder beside the player. If you downloaded the showcase, extract the whole archive and open the player again. You can also drop a .rwl or experimental .rwl2 file here."
 	case g.libraryErr != nil:
 		return "Couldn’t read the artworks folder: " + g.libraryDir
 	case len(pieces) > 0 && len(g.failed) == len(pieces):
-		return "No works opened. Select a title to retry or drop another .rwl file here."
+		return "No works opened. Select a title to retry or drop another .rwl or experimental .rwl2 file here."
 	case len(pieces) > 0:
-		return "Choose a work from the library or drop a .rwl file here."
+		return "Choose a work from the library or drop a .rwl or experimental .rwl2 file here."
 	case g.skipped > 0:
-		return "No playable artworks found. Drop a .rwl file here to play it."
+		return "No playable artworks found. Drop a .rwl or experimental .rwl2 file here to play it."
 	default:
-		return "No artworks here yet. Drop a .rwl file here to play it."
+		return "No artworks here yet. Drop a .rwl or experimental .rwl2 file here to play it."
 	}
 }
 

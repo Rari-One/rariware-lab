@@ -12,6 +12,18 @@ Run `lab-player -verify work.rwl2` to check the entire file without opening a wi
 
 Use `lab-player -export work.rwl2 empty-folder` for native PNGs and optional WAV. Use a dedicated empty directory because [export replaces matching files](PACKAGES.md). An explicit `-size WIDTHxHEIGHT` fits and centers the image with the artwork background. Whole-number enlargement uses nearest neighbor. Other resizing uses approximate bilinear sampling. Only native output preserves every source pixel.
 
+### Make a silent test piece
+
+From the player source folder with Python 3.10 or newer, run this [standard-library example](raster_example.py) on the authoring computer. Use a new filename on a local filesystem that supports hard links. It writes a 96 × 96 orbit with a one-pixel ring and two Follow cues. The released v0.4.0 tools cannot verify or play it.
+
+~~~sh
+python3 -I raster_example.py orbit.rwl2
+./lab-player -verify orbit.rwl2
+./lab-player orbit.rwl2
+~~~
+
+On Windows use your Python launcher and LabPlayer.exe. To adapt the example, replace orbit() with your own generator of finished RGB byte strings. Pass the correct dimensions, frame count and rate to write_silent, along with a listing you have permission to share. Check that the listing contains no secrets or local details. Cues are triples of frame, line and end line for this single listing. The writer reserves space for the index and links a finished temporary file into place without overwriting existing files. Verify each result before sharing it. Playback does not need Python.
+
 ### Trial writer reference
 
 Use unsigned little-endian integers and byte counts. Each CRC is the standard IEEE CRC-32. CRCs detect damaged bytes and do not authenticate the author. Write the following sections in order with no padding, gaps, external references or trailing bytes.

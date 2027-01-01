@@ -188,7 +188,7 @@ var shortcuts = [][2]string{
 	{"F11 / Ctrl+Cmd+F", "Clean fullscreen / return"}, {"L", "Layout: Auto / Portrait / Landscape"},
 	{"G", "Safe-zone guide on vertical works"}, {"Tab", "Hide or show library"}, {"Up / Down", "Scroll source one line"}, {"Page Up / Down", "Scroll source one page"},
 	{"Left / Right", "Scroll source horizontally"}, {"T", "Switch Lab / IDE theme"}, {"F1  /  Esc", "Toggle controls / close guide"},
-	{"Click tick / drag", "Jump to a marker / seek"}, {"Drop a .rwl", "Open a work for this session"},
+	{"Click tick / drag", "Jump to a marker / seek"}, {"Drop one file", "Open .rwl or experimental .rwl2"},
 }
 
 func (g *player) drawShortcuts(s *e.Image) {

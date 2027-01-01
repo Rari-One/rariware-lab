@@ -23,13 +23,12 @@ import (
 // Frame export turns a work into numbered PNG images and a WAV file, for editing.
 // It reads the package and writes files into the folder it is given.
 //
-//	lab-player -export <work.rwl> <output folder> [-size WIDTHxHEIGHT]
+//	lab-player -export <work.rwl|work.rwl2> <output folder> [-size WIDTHxHEIGHT]
 //
-// The default size is 1080x1920 for vertical works and 1920x1080 for the
-// rest. The work keeps its shape: it is scaled to fit and centred on its
-// own background color.
+// RGB defaults to native size. Cell works default to 1080x1920 for
+// vertical and 1920x1080 otherwise. Each work fits its own background.
 
-const exportUsage = "usage: lab-player -export <work.rwl> <output folder> [-size WIDTHxHEIGHT]"
+const exportUsage = "usage: lab-player -export <work.rwl|work.rwl2> <output folder> [-size WIDTHxHEIGHT] (.rwl2 is experimental)"
 
 func exportCommand(face font.Face, args []string, out, errOut io.Writer) int {
 	if len(args) != 2 && !(len(args) == 4 && args[2] == "-size") {

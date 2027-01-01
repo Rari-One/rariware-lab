@@ -269,7 +269,7 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "-verify" {
 		if len(os.Args) != 3 {
-			fmt.Fprintln(os.Stderr, "usage: lab-player -verify FILE")
+			fmt.Fprintln(os.Stderr, "usage: lab-player -verify <work.rwl|work.rwl2> (.rwl2 is experimental)")
 			os.Exit(2)
 		}
 		if _, err := readPackage(os.Args[2]); err != nil {
