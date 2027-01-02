@@ -4,6 +4,20 @@ This is an experiment in the source-enabled engineering build. The file names an
 
 **Start with a text editor and this build of the player.** A viewer needs just the player and one file, offline. The player reads shapes, colors and timing from text and draws frames as needed. It cannot run Python, JavaScript or other artist code.
 
+## Get the engineering player
+
+Use a source-enabled build or build the [source branch](https://github.com/Rari-One/rariware-lab/tree/engineering/lab-source/player) with [Go 1.27.4](https://go.dev/dl/). In a fresh directory run these commands. The first build needs the source and pinned modules. Playback works offline.
+
+~~~sh
+git clone --single-branch --branch engineering/lab-source https://github.com/Rari-One/rariware-lab.git
+cd rariware-lab/player
+CGO_ENABLED=0 go build -trimpath -o lab-player .
+~~~
+
+In Windows PowerShell replace the last line with `go build -trimpath -o lab-player.exe .`. Run the examples from the player directory. Use the console build to see diagnostics and `--help`.
+
+If the audio device fails, restart with `./lab-player -silent examples/pine.lab.txt`. You can omit the path to open the library. This session uses the system's monotonic clock and skips the output device for all works. Tracks are still checked. Restart normally to hear audio again. Use export separately to keep the soundtrack.
+
 ## First picture
 
 Save the text below as `passing-light.lab.txt` in UTF-8 without a byte-order mark, or open [the example](examples/passing-light.lab.txt). Drag it onto the player. In four seconds a lamp moves behind a pier and back. The disc and halo share a track. The post covers both halfway through.
@@ -44,7 +58,9 @@ follow 60 lamp
 2. In the **frame 48** key, change the position **80 to 108**. Keep the frame number 48. Save and select the title again to reload. Now the light should emerge on the other side. A bad edit keeps the previous work playing. Fix the text and select Retry.
 3. Change smooth to linear on both arrival keys to compare the turnaround. Move the entire pier layer before the lamp layer to put the light in front. Frame 96 sets the boundary of the loop. Only frames 0 through 95 appear.
 
-Try [The Last Pine](examples/pine.lab.txt) to see a triangle and rectangle reused as three trees. Press L to cycle layouts. Use F11 for fullscreen (Control + Command + F on Mac) and Escape to return. Drag the timeline across the loop and try the bracket keys to switch works.
+Try [The Last Pine](examples/pine.lab.txt) to see a triangle and rectangle reused as three trees. Press L to cycle layouts. Press G to toggle the vertical safe-zone guide. Escape closes Controls. Use F11 for fullscreen (Control + Command + F on Mac) and Escape to return. Drag the timeline across the loop and try the bracket keys to switch works.
+
+Use **frame 48** for the Passing Light before and after pictures and The Last Pine comparison. That is two seconds into playback. Frame numbers start at zero.
 
 ## Check and share
 
@@ -52,12 +68,15 @@ The following commands assume the player is in the current directory. Use `.\lab
 
 ~~~sh
 ./lab-player -verify examples/passing-light.lab.txt
+./lab-player -frame examples/passing-light.lab.txt 48 before.png
 ./lab-player -export examples/passing-light.lab.txt light-frames
 ~~~
 
-Verification checks syntax, references, all frame budgets, the entire recording if present and the first picture. Exit code zero means success. To check every rendered frame, export to a **new empty directory**. Export replaces matching prior outputs. Source works default to native PNG dimensions and write audio.wav only when there is a track. Compare the first and last pictures at the declared frame rate. A large export can need substantial disk space. Use the player verifier for these files. The Python gallery checker handles v1.
+Verification checks syntax, references, all frame budgets, the entire recording if present and the first picture. Success prints dimensions, timing and, for source, peak paint cost and headroom. This is a work estimate, not a speed or loop-quality test.
 
-Use ordinary local files. A silent piece travels as one .lab.txt file. For sound use a single .labp file as described below. Drop one work onto the window or copy it into artworks beside the executable before launch. Library cards are provisional. The first 128 candidate places favor .rwl files. If those places are full you can open one extra source work explicitly. Long opening comments may give a temporary filename in place of the title.
+Use `-frame` on .lab.txt or .labp to save just one native PNG without writing sound. After the edit use a different filename such as after.png. Like packing, preview needs a new file on a volume supporting hard links. For all frames, export to a fresh folder. Reusing an existing export folder replaces matching prior outputs. Source works default to native PNG dimensions and write audio.wav only when there is a track. Compare the first and last pictures at the declared frame rate. A large export can need substantial disk space. Use the player verifier for these files. The Python gallery checker handles v1.
+
+Use ordinary local files. A silent piece travels as one .lab.txt file. For sound use a single .labp file as described below. Drop one work onto the window or copy it into artworks beside the executable before launch. Library cards are provisional. [Text] marks a standalone source and [Packed] a copy with sound. The source pane shows the file name and identifies embedded text. The first 128 candidate places favor .rwl files. If those places are full you can open one extra source work explicitly. Long opening comments may give a temporary filename in place of the title.
 
 For contributions, keep the editable text, credit and licensing notes. Include a recording only with permission. Check embedded comments and audio metadata for private details. Keep generated packs and frame folders out of Git. Explain the intended loop, what to look for and one simple edit a learner can try.
 
@@ -86,6 +105,37 @@ Use 1/256 pixel fixed units. At an exact key use that value. Between keys A and 
 
 Each pixel starts with four paper-colored samples at quarter and three-quarter offsets in each axis. Rectangles include their top and left edges and exclude bottom and right. Discs include their boundary. Orient triangles to positive signed cross product. Accept positive edge cross products and include zero only for upward edges or horizontal edges going right. Solid shapes replace covered samples. A halo uses the pixel center for all four samples. For fixed radius R and fixed distance D rounded down to the nearest fixed unit, add each color channel times max(0,R−D)/R rounded to nearest with halves up. Clamp at 255. Resolve each RGB channel by averaging four samples with halves up.
 
+## Choose how the loop joins
+
+The word after a key describes how the light **arrives**. These three keys keep position 32 through frame 47, jump to 80 at frame 48 and glide back to 32 by the boundary.
+
+~~~text
+0 32
+48 80 hold
+96 32 smooth
+~~~
+
+For a wave moving continuously to the right, repeat identical crests every 40 pixels. Move the whole strip one wavelength over the loop. Keep just the first five header lines of Passing Light in a copy, then add this block.
+
+~~~text
+track roll px {
+  0 -40
+  96 0 linear
+}
+shape waves {
+  triangle 0 70 20 55 40 70
+  triangle 40 70 60 55 80 70
+  triangle 80 70 100 55 120 70
+  triangle 120 70 140 55 160 70
+  triangle 160 70 180 55 200 70
+}
+layer water {
+  stamp waves @roll 0 #74C8DE
+}
+~~~
+
+The extra crest fills the edge. Frame 95 should flow into frame 0, even though their pixels can differ. Different endpoint values are legal. The verifier cannot tell a deliberate repeat or a hidden offscreen reset from an unintended jump. Inspect the seam at playback speed.
+
 ## Pack one recording
 
 Use a track you can share. The player packs the supplied bytes locally. It never searches for a filename in the artwork, runs a tool, trims, pads, converts or generates sound.
@@ -100,7 +150,19 @@ Use a track you can share. The player packs the supplied bytes locally. It never
 ./lab-player -export signal.labp signal-frames
 ~~~
 
-Play signal.labp and check the loop. The output must be a **new filename** in an existing trusted directory on a volume supporting hard links. If it already exists, pick another name. The packer verifies a temporary file before linking it into place. An audio length error means the sample count differs from the visual timeline. Correct the recording or the frame count and recheck the last key and cues.
+Play signal.labp and check the loop. Editing the separate text does not update a packed copy. Repeat the packing command with the edited text and a new output name, such as signal-v2.labp. Verify and drop that new file onto the player. The output must be a **new filename** in an existing trusted directory on a volume supporting hard links. If it already exists, pick another name. The packer verifies a temporary file before linking it into place. An audio length error means the sample count differs from the visual timeline. Correct the recording or the frame count and recheck the last key and cues.
+
+### Optional Ogg preparation
+
+If you already use FFmpeg with libvorbis, this example takes the first four seconds of an authorized recording for Passing Light. Use at least four seconds of input. This step trims longer recordings and does not pad short ones. The viewer never needs FFmpeg.
+
+~~~sh
+ffmpeg -n -i recording.wav -map 0:a:0 -map_metadata -1 -af "aresample=48000,atrim=end_sample=192000,asetpts=PTS-STARTPTS" -ac 2 -ar 48000 -c:a libvorbis -q:a 5 -bitexact -serial_offset 1 light.ogg
+./lab-player -pack-source examples/passing-light.lab.txt light.ogg light.labp
+./lab-player -verify light.labp
+~~~
+
+Use the same input and encoder build for repeatability. The [sample cutoff](https://ffmpeg.org/ffmpeg-filters.html#atrim) counts after resampling. The [bitexact option](https://ffmpeg.org/ffmpeg.html) and [fixed Ogg serial](https://ffmpeg.org/ffmpeg-formats.html#ogg) reduce variation across runs. Different builds may still differ. The packer checks the actual decoded length. For another piece replace 192000 with the exact stereo frame count from its timeline.
 
 ### Container for tool authors
 

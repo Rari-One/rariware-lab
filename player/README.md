@@ -67,7 +67,7 @@ In your screen recorder, select the player, turn off cursor capture and crop any
 
 ## Open another artwork
 
-Drop a local `.rwl` onto the window. The player reads the file where you dropped it from and remembers its path until you quit. If you select that title again, the player reads the same file again. To keep a work in the library across launches, copy it into `artworks/` beside the executable. At startup the library shows wide and square works first, followed by **Vertical**, in filename order within each group. The showcase contains the seven works listed below.
+Drop a local .rwl onto the window. This engineering build also accepts .lab.txt and .labp in the same groups, using the pixel canvas for orientation. Source works fill spare places after v1 discovery. The player reads the file where you dropped it from and remembers its path until you quit. If you select that title again, the player reads the same file again. To keep a work in the library across launches, copy it into `artworks/` beside the executable. At startup the library shows wide and square works first, followed by **Vertical**, in filename order within each group. The showcase contains the seven works listed below.
 
 Released v0.4.0 validates packages at startup. This engineering branch lists titles before checking the contents. If a work fails to open, the current work keeps its playback state. Select the **[Retry]** card to try again, or use the bracket keys to move past it. The player tries up to three works automatically at startup. If it stops, choose a title yourself. For very large folders, press Enter when prompted to continue scanning.
 
@@ -79,11 +79,15 @@ You can also open a file from PowerShell. After building from the repository, tr
 
 On Linux, the equivalent command from that folder is `./lab-player ../long-way-round/long-way-round.rwl`.
 
+The engineering console build accepts `-silent` before an optional artwork path to start without a sound device. If device initialization fails, relaunch with that option. [Build and playback instructions](LAB-SOURCE.md#get-the-engineering-player).
+
 ## How the player keeps time
 
-A frame is a grid of characters. Each cell holds one character and its ink color. In [main.go](main.go), `paint` compares the current frame with the last one and redraws the cells that changed. The player draws Braille dots, vertical fractional blocks, and six celestial symbols (`✦`, `✧`, `✴`, `❖`, `★`, `☆`) directly. It uses the bundled JetBrains Mono font for ordinary text.
+In a v1 .rwl work, a frame is a grid of characters. Each cell holds one character and its ink color. In [main.go](main.go), `paint` compares the current frame with the last one and redraws the cells that changed. The player draws Braille dots, vertical fractional blocks, and six celestial symbols (`✦`, `✧`, `✴`, `❖`, `★`, `☆`) directly. It uses the bundled JetBrains Mono font for ordinary text.
 
 For a silent work, elapsed time determines which frame to draw. For a work with music (`audio.pcm` or `audio.ogg`, decoded to 48 kHz stereo PCM at load time), the audio position supplies that time. Read `seekFrame` in [transport.go](transport.go) to see how the player finds the first audio sample in a frame. Then look at `activeMarker` in [ui.go](ui.go) to see how the frame number selects the passage to highlight. The player displays the packaged source as text. Playback runs offline, and the player keeps the library additions and viewing preferences in memory.
+
+Lab source works use a pixel canvas. The built-in painter draws the requested frame from validated shapes and tracks. The [source guide](LAB-SOURCE.md) explains timing, native frame previews and sound.
 
 ## Export a work as video frames
 
