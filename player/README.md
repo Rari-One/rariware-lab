@@ -2,6 +2,8 @@
 
 Watch a swallow lift off carbon paper, hear a moon cross a galaxy, or open an experiment of your own. Lab Player is available as a portable application for Windows x64 and Linux x64, and can also be built from source on macOS. Each artwork brings its own pictures, timing and optional music in a single `.rwl` file. Everything plays offline.
 
+This engineering build also supports experimental [Lab source](LAB-SOURCE.md). Make an animated light with a text editor and optionally pack an existing Ogg or PCM loop. The v0.4.0 downloads below support .rwl only.
+
 ## Open the player
 
 Lab Player v0.4.0 supports larger grids, longer loops, optional Ogg Vorbis audio and six additional celestial glyphs. Existing v0.3.1 artworks remain compatible. Neither Python nor an external audio encoder is required to play a packaged artwork. See the [package limits](PACKAGES.md#limits-in-version-1).

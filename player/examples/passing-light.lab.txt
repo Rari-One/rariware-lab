@@ -1,0 +1,29 @@
+lab 1
+title "Passing Light"
+canvas 160 90
+time 96 frames at 24 fps
+paper #14233B
+
+track drift px {
+  0 32
+  48 80 smooth
+  96 32 smooth
+}
+
+shape post {
+  rect -7 0 14 50
+}
+
+layer lamp {
+  halo @drift 52 25 #6C3618
+  disc @drift 52 6 #FFE8BF
+}
+
+layer pier {
+  stamp post 80 30 #091423
+  rect 0 76 160 14 #091423
+}
+
+follow 0 lamp
+follow 36 pier
+follow 60 lamp
