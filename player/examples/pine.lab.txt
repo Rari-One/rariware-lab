@@ -1,0 +1,33 @@
+lab 1
+title "The Last Pine"
+canvas 160 90
+time 96 frames at 24 fps
+paper #182840
+
+// One path for the disc and its light. Frame 96 closes the loop.
+track rise px {
+  0 70.5
+  48 30.5 smooth
+  96 70.5 smooth
+}
+
+shape pine {
+  rect -1 0 3 40
+  triangle 0 0 -8 24 8 24
+}
+
+layer sky {
+  halo 80.5 @rise 30 #603018
+  disc 80.5 @rise 10 #FFE4A0
+}
+
+layer ridge {
+  rect 0 64 160 26 #101820
+  stamp pine 45 38 #101820
+  stamp pine 80 26 #101820
+  stamp pine 122 33 #101820
+}
+
+follow 0 sky
+follow 36 ridge
+follow 60 sky
