@@ -1,0 +1,110 @@
+lab 2
+title "The Breakwater"
+canvas 960 540
+time 192 frames at 24 fps
+paper #10203A
+// One full clockwise turn in eight seconds.
+track sweep deg {
+  0 0
+  192 360 linear
+}
+track roll deg cycle 96 {
+  0 -4
+  48 4 smooth
+  96 -4 smooth
+}
+track lift px cycle 96 {
+  0 422
+  48 409 smooth
+  96 422 smooth
+}
+track scaleup scale cycle 48 {
+  0 0.65
+  24 1.2 smooth
+  48 0.65 smooth
+}
+track drift px cycle 96 {
+  0 -160
+  96 -80 linear
+}
+sky {
+  0 #101934
+  238 #5D6492
+  324 #FA9477
+  539 #10182D
+}
+shape star {
+  rect -2 -0.5 4 1
+  rect -0.5 -2 1 4
+}
+shape ray {
+  triangle 0 0 850 -96 850 96
+}
+shape pier {
+  rect -3 0 6 29
+  rect -5 0 10 4
+}
+shape crest {
+  rect 0 0 31 1
+  rect 15 4 28 1
+  rect 49 9 8 1
+}
+shape gleam {
+  disc 0 0 8
+}
+// All boat parts share the same waterline origin.
+shape boat {
+  triangle -76 -14 -53 4 56 4
+  triangle -76 -14 56 4 78 -14
+  rect -3 -143 4 135
+}
+shape sail {
+  triangle 4 -138 4 -23 66 -23
+}
+shape jib {
+  triangle -9 -112 -9 -23 -59 -23
+}
+layer horizon {
+  disc 762 112 37 #FFE6BE
+  disc 747 98 38 #2B3455
+  stamp star 320 80 #FFF0C8
+  stamp star 379 115 #FFEFB7
+  stamp star 518 47 #FFEAB8
+  stamp star 838 176 #FFE2BB
+  stamp star 640 102 #FFF3E2
+  triangle 0 226 570 324 0 324 #393856
+  triangle 960 256 510 324 960 324 #564062
+}
+layer beacon {
+  stamp ray 236 146 #FFF4B1 alpha 83 turn @sweep
+  halo 236 146 79 #FF9C39
+  triangle 0 253 416 324 0 325 #14223A
+  rect 216 160 40 144 #182338
+  rect 216 160 9 144 #994C56
+  rect 208 158 56 7 #0D1930
+  rect 219 131 34 27 #FFEAAF
+  rect 218 131 4 27 #172034
+  rect 250 131 4 27 #172034
+  triangle 209 131 236 110 263 131 #141D37
+  stamp gleam 236 146 #FFFDE5 scale @scaleup
+  stamp pier 18 290 #121F37 copies 12 step 26 0
+  rect 0 296 326 4 #101A31
+}
+layer sea {
+  rect 0 324 960 216 #101C3C alpha 204
+  stamp crest @drift 342 #EEA589 copies 15 step 80 0
+  stamp crest @drift+25 369 #AC899A copies 15 step 80 0
+  stamp crest @drift 427 #695C80 copies 15 step 80 0
+  stamp crest @drift+32 463 #695C80 copies 15 step 80 0
+  stamp crest @drift 508 #3D4363 copies 15 step 80 0
+}
+layer crossing {
+  stamp boat 605 @lift #101831 turn @roll
+  stamp sail 605 @lift #FFD3A6 turn @roll
+  stamp jib 605 @lift #E47D65 turn @roll
+  stamp crest 537 @lift+6 #FDB588 copies 2 step 67 0
+}
+follow 0 beacon
+follow 48 sea
+follow 96 crossing
+follow 144 beacon

@@ -183,13 +183,45 @@ layer dock {
 follow 0 dock
 ~~~
 
-- New reserved words are rgb, alpha, cycle and sky. A track declares px, rgb (#RRGGBB) or alpha (integer 0–255). Use an earlier track of the requested type. After the type, optional **cycle P** repeats every P frames. P is positive and divides N exactly. End the keys at P instead of N. The last key is the boundary. At frame P the first key plays again. Interpolate each channel independently with the same key modes, rounding once to nearest with ties away from zero.
+- New reserved words are rgb, alpha, cycle and sky. Light and position tracks declare px, rgb (#RRGGBB) or alpha (integer 0–255). See the motion example below for deg and scale. Use an earlier track of the requested type. After the type, optional **cycle P** repeats every P frames. P is positive and divides N exactly. End the keys at P instead of N. The last key is the boundary. At frame P the first key plays again. Interpolate each channel independently with the same key modes, rounding once to nearest with ties away from zero.
 - Only disc and halo centers and stamp translations in layers allow one signed literal offset on a px track, like **@bob-2** or **@bob+0.5**. No spaces, second track or calculations. Round the magnitude to 1/256 px before adding to the rounded track. It must round above zero. Both the literal and final coordinate stay within ±4096 px.
 - Sky replaces the background fill. Use 2–4 increasing integer rows from 0 to height minus one. Each takes a color or rgb track. The painter mixes between stops by row after evaluating the tracks. Paper still fills export margins.
 - Every layer mark accepts a literal color or rgb track followed by optional **alpha amount** (literal or alpha track, default 255). Solids mix each covered sample with the previous color in byte space. A stamp blends the union of its parts once. Separate marks blend separately. A halo adds its rounded falloff scaled by alpha, saturating at 255. Draw opaque foreground shapes last to block the light. No changes inside shape definitions.
 - Keep all lab 1 size, row, expansion, frame and rate ceilings. For lab 2 start with 8 × area, add 24 × height for sky, 64 per expanded part even offscreen and 8 per clipped part-row. Add work per clipped box pixel of 4 for opaque solids, 12 for translucent solids, 20 for translucent stamp parts, 16 for halos or 20 for translucent halos. Alpha tracks always use the higher cost, even at zero or full opacity. An explicit constant 255 uses the opaque cost. A near-limit lab 1 scene may need simplifying to fit lab 2.
 
 For a blinking signal, use a repeating alpha track on the disc and halo. Share a hold track for their y position to move both offscreen between appearances. Allow room for the halo radius. For a flash across several layers, write down the frame numbers first and use the same keys on every affected track.
+
+## Rock a boat and sweep a beam
+
+Open [The Breakwater](examples/harbor.lab.txt) in the lab 2 motion build. The lighthouse beam starts pointing right. At frames 48, 96 and 144 it points down, left and up. The opaque tower covers the light behind it. Try changing the two −4 values in roll to -9 and the middle 4 to 9. Keep the hull and both sails on the same tracks so they rock together.
+
+~~~sh
+./lab-player -verify examples/harbor.lab.txt
+./lab-player -frame examples/harbor.lab.txt 48 beam.png
+~~~
+
+Only lab 2 layer stamps take these options. Use them once each in this order, omitting the brackets. Earlier builds reject the new syntax. Existing works need no changes.
+
+~~~text
+stamp shapeName x y color [alpha amount] [scale factor] [turn degrees] [copies count step dx dy]
+~~~
+
+- Put the pivot at (0, 0) inside the shape. The player scales both axes together, turns clockwise about that pivot, then places it at x, y. The beam starts at its narrow tip and the boat turns at the waterline.
+- Use a literal scale from 0.125 to 4 or an earlier scale track. The default is 1. Scale uses steps of 1/4096. Turn takes -360 to 360 degrees or an earlier deg track. Default turn is zero. Both accept up to three decimal places. Angles interpolate in thousandths of a degree before rounding to one of 4,096 directions. For a full turn use 0 to 360 linear. A move from 350 to 10 travels back 340 degrees.
+- For example, the following fragments show a repeating scale and a row of lamps. Put the track before any sky or shape and the stamp inside a layer after defining gleam.
+
+~~~text
+track pulse scale cycle 48 {
+  0 0.65
+  24 1.2 smooth
+  48 0.65 smooth
+}
+stamp gleam 90 200 #FFE9AF scale @pulse copies 8 step 40 0
+~~~
+
+Copies includes the original. Use 1–32 and two literal pixel steps. Each next pivot moves by that amount in canvas axes even while the shape turns. Negative steps are allowed. Parts of one stamp share opacity coverage. Overlapping copies blend separately in order.
+
+Each copy uses one of the 2,048 marks and pays for every part. A transformed rectangle counts as two triangles, including on neutral frames of an animation. Each triangle pays for its own box. Literal identity keeps the ordinary rectangle. Thin parts can collapse when scaled down. Check every transformed extent fits ±8192 px, including hidden copies. If verification fails, shorten the row, thicken tiny parts or reduce the motion. There are no nested stamps or calculated step expressions.
 
 ## Pack one recording
 

@@ -12,6 +12,8 @@ func mix(a, b rgb, p, q int64) rgb {
 }
 func (r *parser) value(kind, s string) int64 {
 	switch kind {
+	case "scale", "deg":
+		return r.numeric(s, kind)
 	case "rgb":
 		return int64(pack(r.color(s)))
 	case "alpha":

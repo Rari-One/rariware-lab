@@ -28,6 +28,8 @@ type prim struct {
 }
 
 type draw struct {
+	motion        *motion
+	copyIndex     int
 	tint, opacity []int32
 	alpha         byte
 	stamp         bool
@@ -62,6 +64,7 @@ func (e fault) Error() string {
 }
 
 type parser struct {
+	marks             int
 	second            bool
 	kinds             map[string]string
 	ctx               context.Context
@@ -158,7 +161,8 @@ func round(a, b int64) int64 {
 	return (a + b/2) / b
 }
 
-func (r *parser) num(s string) int64 {
+func (r *parser) num(s string) int64 { return r.numeric(s, "px") }
+func (r *parser) numeric(s, kind string) int64 {
 	neg := strings.HasPrefix(s, "-")
 	a, b, ok := strings.Cut(strings.TrimPrefix(s, "-"), ".")
 	v, d := int64(r.u(a)), int64(1)
@@ -173,6 +177,14 @@ func (r *parser) num(s string) int64 {
 	r.check(v <= 4096*d && (!neg || v > 0), "coordinate range or negative zero")
 	if neg {
 		v = -v
+	}
+	switch kind {
+	case "scale":
+		r.check(v*8 >= d && v <= 4*d, "scale range 0.125 to 4")
+		return round(v*4096, d)
+	case "deg":
+		r.check(v >= -360*d && v <= 360*d, "turn range -360 to 360")
+		return v * 1000 / d
 	}
 	return round(v*256, d)
 }
@@ -278,11 +290,15 @@ func (r *parser) mark(local bool, pl *Plan) prim {
 		r.arity(size)
 	} else {
 		d.alpha = 255
+		end := size + 1
 		if len(t) > size+1 && !strings.HasPrefix(t[size], "#") && !(r.second && strings.HasPrefix(t[size], "@")) {
 			r.unexpected(size, "expected color")
 		}
 		if r.second && len(t) > size+1 && t[size+1] == "alpha" {
-			r.arity(size + 3)
+			end += 2
+			if len(t) < end {
+				r.arity(end)
+			}
 
 			a := t[size+2]
 			if strings.HasPrefix(a, "@") {
@@ -290,8 +306,11 @@ func (r *parser) mark(local bool, pl *Plan) prim {
 			} else {
 				d.alpha = byte(r.value("alpha", a))
 			}
+		}
+		if k == "stamp" && r.second && len(t) >= end {
+			d.motion = r.options(end)
 		} else {
-			r.arity(size + 1)
+			r.arity(end)
 		}
 		d.col, d.tint = r.paint(t[size])
 	}
@@ -303,13 +322,7 @@ func (r *parser) mark(local bool, pl *Plan) prim {
 		r.check(ok, "expected earlier shape")
 		d.shift.x, d.tx = r.coord(t[2])
 		d.shift.y, d.ty = r.coord(t[3])
-		r.check(len(pl.list)+len(parts) <= 4096, "stamp expansion")
-		col := d.col
-		for _, g := range parts {
-			d.prim = g
-			d.col = col
-			pl.list = append(pl.list, d)
-		}
+		r.expand(pl, d, parts)
 		return prim{}
 	case "rect":
 		d.a = xy(1)
@@ -396,7 +409,7 @@ func compile(ctx context.Context, src string, header bool) (result *Plan, err er
 			r.arity(4)
 		}
 		kind := r.t[2]
-		r.check(len(r.tracks) < 64 && (kind == "px" || r.second && (kind == "rgb" || kind == "alpha")), "track type/count")
+		r.check(len(r.tracks) < 64 && (kind == "px" || r.second && (kind == "rgb" || kind == "alpha" || kind == "deg" || kind == "scale")), "track type/count")
 		name := r.decl()
 		r.kinds[name] = kind
 		r.tracks[name] = r.track(p.n, period, kind)
@@ -419,25 +432,25 @@ func compile(ctx context.Context, src string, header bool) (result *Plan, err er
 		r.check(len(r.shapes[name]) > 0, "empty shape")
 		r.next()
 	}
-	marks := 0
+
 	for r.is("layer") {
 		r.arity(3)
 		r.check(len(r.layers) < 8, "layer count")
 		name := r.decl()
-		start, before := r.ln, marks
+		start, before := r.ln, r.marks
 		r.next()
 		for !r.is("}") {
-			marks++
-			r.check(marks <= 2048, "mark count")
+			r.marks++
+			r.check(r.marks <= 2048, "mark count")
 			r.mark(false, p)
 			r.next()
 		}
 		r.arity(1)
-		r.check(marks > before, "empty layer")
+		r.check(r.marks > before, "empty layer")
 		r.layers[name] = span{start, r.ln}
 		r.next()
 	}
-	r.check(marks > 0, "missing layer")
+	r.check(r.marks > 0, "missing layer")
 	last := -1
 	for r.is("follow") {
 		r.arity(3)

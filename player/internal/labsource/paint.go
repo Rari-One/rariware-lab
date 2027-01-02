@@ -132,13 +132,14 @@ func (p *Plan) Paint(ctx context.Context, n int, out []byte) error {
 		return fmt.Errorf("negative frame")
 	}
 	n %= p.n
+	var mat matrix
 	jobs := make([]job, 0, len(p.list))
 	index := make([]int, p.h+1)
 	for i, d := range p.list {
 		if i%64 == 0 && ctx.Err() != nil {
 			return ctx.Err()
 		}
-		g, b := d.at(n)
+		g, b := d.at(n, &mat)
 		b = b.clip(p)
 		if b.x >= b.u || b.y >= b.v {
 			continue
@@ -155,7 +156,7 @@ func (p *Plan) Paint(ctx context.Context, n int, out []byte) error {
 		}
 		group := 0
 		if d.stamp && a < 255 {
-			group = d.line
+			group = d.line*32 + d.copyIndex
 		}
 		jobs = append(jobs, job{a, group, g, b})
 		for y := b.y; y < b.v; y++ {
@@ -211,7 +212,7 @@ func (p *Plan) Paint(ctx context.Context, n int, out []byte) error {
 					}
 					j := &jobs[id]
 					j.row(line, int64(y), &mask)
-					// Clipping can remove intervening parts, but each stamp's
+					// Clipping can remove intervening parts, but each copy's
 					// surviving parts remain contiguous in source order.
 					if j.group != 0 && (i+1 == len(row) || jobs[row[i+1]].group != j.group) {
 						if ctx.Err() != nil {

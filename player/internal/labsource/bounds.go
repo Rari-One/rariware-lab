@@ -4,9 +4,14 @@ import "fmt"
 
 type box struct{ x, y, u, v int64 }
 
-func (d draw) at(n int) (prim, box) {
+func (d draw) at(n int, m *matrix) (prim, box) {
 	p := d.prim
 	dx, dy := d.shift.x, d.shift.y
+	if d.motion != nil {
+		x, y := m.apply(d, n, &p)
+		dx += x
+		dy += y
+	}
 	if d.tx != nil {
 		dx += int64(d.tx[n])
 	}
@@ -97,6 +102,7 @@ func (c frameCost) check(n int, area, fps int64) {
 func (p *Plan) validate(r *parser) {
 	area := int64(p.w * p.h)
 	for n := 0; n < p.n; n++ {
+		var mat matrix
 		c := frameCost{fixed: 8 * area}
 		if len(p.sky) > 0 {
 			c.fixed += 24 * int64(p.h)
@@ -124,8 +130,17 @@ func (p *Plan) validate(r *parser) {
 					}
 					work += 64
 				}
-				_, b := d.at(n)
+				g, b := d.at(n, &mat)
 				r.check(min(b.x, b.y) >= -8192*256 && max(b.u, b.v) <= 8192*256, "transformed bounds")
+				if d.motion != nil {
+					if g.k == "disc" {
+						r.check(g.b.x > 0, "collapsed disc")
+					}
+					if g.k == "triangle" {
+						before, after := cross(d.a, d.b, d.c), cross(g.a, g.b, g.c)
+						r.check(after != 0 && (after > 0) == (before > 0), "collapsed or inverted triangle")
+					}
+				}
 				b = b.clip(p)
 				if b.u <= b.x || b.v <= b.y {
 					continue
@@ -149,6 +164,9 @@ func (p *Plan) validate(r *parser) {
 			kind := p.list[start].k
 			if p.list[start].stamp {
 				kind = "stamp"
+				if m := p.list[start].motion; m != nil && m.copies > 1 {
+					kind = m.label
+				}
 			}
 			c.work += work
 			c.rows += rows
