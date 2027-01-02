@@ -120,7 +120,26 @@ func (r *parser) next() {
 
 func (r *parser) is(s string) bool { return len(r.t) > 0 && r.t[0] == s }
 
-func (r *parser) arity(n int) { r.check(len(r.t) == n, "missing or extra token") }
+// Stop at one fault. Only quote a short prefix of an untrusted token.
+func (r *parser) unexpected(i int, reason string) {
+	rest := r.raw
+	for _, word := range r.t[:i] {
+		rest = strings.TrimLeft(rest[len(word):], " ")
+	}
+	token := r.t[i]
+	if len(token) > 24 {
+		token = token[:24] + "..."
+	}
+	panic(fault{r.ln, r.start + len(r.raw) - len(rest), fmt.Sprintf("%s at token %d (%q)", reason, i+1, token)})
+}
+func (r *parser) arity(n int) {
+	if len(r.t) > n {
+		r.unexpected(n, "unexpected input")
+	}
+	if len(r.t) < n {
+		r.check(false, fmt.Sprintf("expected %d tokens, got %d", n, len(r.t)))
+	}
+}
 
 func (r *parser) u(s string) int {
 	r.check(len(s) > 0 && len(s) <= 5 && (len(s) == 1 || s[0] != '0'), "unsigned integer")
@@ -259,8 +278,12 @@ func (r *parser) mark(local bool, pl *Plan) prim {
 		r.arity(size)
 	} else {
 		d.alpha = 255
-		if r.second && len(t) == size+3 {
-			r.check(t[size+1] == "alpha", "expected alpha")
+		if len(t) > size+1 && !strings.HasPrefix(t[size], "#") && !(r.second && strings.HasPrefix(t[size], "@")) {
+			r.unexpected(size, "expected color")
+		}
+		if r.second && len(t) > size+1 && t[size+1] == "alpha" {
+			r.arity(size + 3)
+
 			a := t[size+2]
 			if strings.HasPrefix(a, "@") {
 				d.opacity = r.ref(a, "alpha")

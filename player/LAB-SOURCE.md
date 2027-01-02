@@ -58,7 +58,7 @@ follow 60 lamp
 2. In the **frame 48** key, change the position **80 to 108**. Keep the frame number 48. Save and select the title again to reload. Now the light should emerge on the other side. A bad edit keeps the previous work playing. Fix the text and select Retry.
 3. Change smooth to linear on both arrival keys to compare the turnaround. Move the entire pier layer before the lamp layer to put the light in front. Frame 96 sets the boundary of the loop. Only frames 0 through 95 appear.
 
-Try [The Last Pine](examples/pine.lab.txt) to see a triangle and rectangle reused as three trees. Press L to cycle layouts. Press G to toggle the vertical safe-zone guide. Escape closes Controls. Use F11 for fullscreen (Control + Command + F on Mac) and Escape to return. Drag the timeline across the loop and try the bracket keys to switch works.
+Try [The Last Pine](examples/pine.lab.txt) to see a triangle and rectangle reused as three trees. Press L to cycle layouts. Open the shortcut guide with F1 or the Controls button. Escape closes it. G toggles the separate vertical safe-zone overlay. Use F11 for fullscreen (Control + Command + F on Mac) and Escape to return. Drag the timeline across the loop and try the bracket keys to switch works.
 
 Use **frame 48** for the Passing Light before and after pictures and The Last Pine comparison. That is two seconds into playback. Frame numbers start at zero.
 
@@ -189,6 +189,8 @@ follow 0 dock
 - Every layer mark accepts a literal color or rgb track followed by optional **alpha amount** (literal or alpha track, default 255). Solids mix each covered sample with the previous color in byte space. A stamp blends the union of its parts once. Separate marks blend separately. A halo adds its rounded falloff scaled by alpha, saturating at 255. Draw opaque foreground shapes last to block the light. No changes inside shape definitions.
 - Keep all lab 1 size, row, expansion, frame and rate ceilings. For lab 2 start with 8 × area, add 24 × height for sky, 64 per expanded part even offscreen and 8 per clipped part-row. Add work per clipped box pixel of 4 for opaque solids, 12 for translucent solids, 20 for translucent stamp parts, 16 for halos or 20 for translucent halos. Alpha tracks always use the higher cost, even at zero or full opacity. An explicit constant 255 uses the opaque cost. A near-limit lab 1 scene may need simplifying to fit lab 2.
 
+For a blinking signal, use a repeating alpha track on the disc and halo. Share a hold track for their y position to move both offscreen between appearances. Allow room for the halo radius. For a flash across several layers, write down the frame numbers first and use the same keys on every affected track.
+
 ## Pack one recording
 
 Use a track you can share. The player packs the supplied bytes locally. It never searches for a filename in the artwork, runs a tool, trims, pads, converts or generates sound.
@@ -236,11 +238,11 @@ The first 32 bytes use little-endian integers. Bytes 0–7 are ASCII LABSOUND. B
 ## Working limits
 
 - Up to 256 KiB text, 12,000 physical lines, 512 bytes per line without newline and 65,536 tokens. Up to 64 tracks of 2–64 keys each, 64 shapes of 1–32 parts, 8 nonempty layers and 1,024 cues.
-- Width and height 1–1,920, area ≤2,073,600 pixels, 1–30 integer fps and 1–1,800 frames. Require 3 × W × H × N ≤2 GiB even though no frame sequence is stored. Try 540 × 960 at 24 fps first.
+- Width and height 1–1,920, area ≤2,073,600 pixels, 1–30 integer fps and 1–1,800 frames. Require 3 × W × H × N ≤2 GiB even though no frame sequence is stored. Start at 960 × 540 landscape or 540 × 960 portrait at 24 fps. Test playback on the intended machine before increasing resolution.
 - At most 2,048 layer marks, 4,096 expanded primitives per frame, 2 million expanded primitive visits per loop and 1 million clipped primitive-row visits per frame. A stamp counts all its parts. Hidden geometry still costs work.
 - Each lab 1 frame starts at 8 × canvas area. Add 4 per pixel in each outward-rounded clipped bounding box, or 16 for a halo. Stay within 40 × canvas area per frame and peak cost × fps ≤1,990,656,000. Shrink large halos or use fewer overlapping shapes if a frame is rejected. Passing limits cannot guarantee smooth playback on every machine.
 
-Lab 1 supports stylized light, silhouettes and repeated motifs. It has no paths, gradient fills, transparency, general blur or arbitrary Python conversion.
+Lab 1 uses a solid background, opaque shapes and additive halos. Lab 2 also supports animated colors, opacity, a vertical sky gradient, cycles and position offsets. Neither version supports paths, arbitrary gradient fills, blur filters or scripts.
 
 ### Reading a budget error
 

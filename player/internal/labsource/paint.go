@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/bits"
+	"runtime"
 	"sync"
 )
 
@@ -112,6 +113,15 @@ func (j job) row(line []pixel, y int64, mask *coverage) {
 // Limit concurrent active and staging paints together. Each lane owns separate rows.
 var lanes = make(chan struct{}, 3)
 
+// Width alone says little about paint time. Scratch stays inside the lane
+// reservation: at most 1920 pixels × 15 bytes × 3 concurrent rows.
+func rowWorkers(w, h, procs int) int {
+	if w*h < 100000 {
+		return 1
+	}
+	return min(cap(lanes), procs, h)
+}
+
 // Paint writes a complete opaque RGBA frame. Discard the buffer on error.
 // Append by draw order to each covered row. Two passes give exact row inventory.
 func (p *Plan) Paint(ctx context.Context, n int, out []byte) error {
@@ -166,10 +176,7 @@ func (p *Plan) Paint(ctx context.Context, n int, out []byte) error {
 			pos[y]++
 		}
 	}
-	workers := 1
-	if p.w*p.h >= 100000 {
-		workers = min(3, 1920/p.w)
-	}
+	workers := rowWorkers(p.w, p.h, runtime.GOMAXPROCS(0))
 
 	var wg sync.WaitGroup
 	for lane := 0; lane < workers; lane++ {
