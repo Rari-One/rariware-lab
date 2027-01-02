@@ -260,6 +260,7 @@ func (g *player) paint() {
 
 const usage = `lab-player [-silent] [artwork]
 lab-player -verify artwork
+lab-player -frame work.lab.txt|work.labp index new.png
 lab-player -pack-source work.lab.txt track.ogg|track.pcm new.labp
 lab-player -export artwork folder [-size WIDTHxHEIGHT]
 
@@ -280,7 +281,7 @@ func main() {
 		return
 	}
 
-	if len(os.Args) > 1 && (os.Args[1] == "-verify" || os.Args[1] == "-pack-source") {
+	if len(os.Args) > 1 && (os.Args[1] == "-frame" || os.Args[1] == "-verify" || os.Args[1] == "-pack-source") {
 		os.Exit(labCommand(os.Args[1:]))
 	}
 	f, err := opentype.Parse(mono)

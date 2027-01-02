@@ -82,6 +82,13 @@ func (g *player) layoutCards() {
 				g.cardHeight += groupHeight
 			}
 			title := strings.TrimSpace(p.name)
+			if p.lab {
+				if isText(p.path) {
+					title += " [Text]"
+				} else {
+					title += " [Packed]"
+				}
+			}
 			if g.failed[i] {
 				title = "[Retry] " + title
 			}

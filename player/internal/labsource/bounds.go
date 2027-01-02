@@ -33,7 +33,13 @@ func (b box) clip(p *Plan) box {
 	return box{max(0, b.x>>8), max(0, b.y>>8), min(int64(p.w), (b.u+255)>>8), min(int64(p.h), (b.v+255)>>8)}
 }
 
+// Budget returns peak charged work and the tighter of the frame and rate limits.
+func (p *Plan) Budget() (peak, limit int64) {
+	return p.peak, min(40*int64(p.w*p.h), 40*2073600*24/int64(p.f))
+}
+
 func (p *Plan) validate(r *parser) {
+	_, limit := p.Budget()
 	area := int64(p.w * p.h)
 	for n := 0; n < p.n; n++ {
 		cost, rows := 8*area, int64(0)
@@ -54,7 +60,7 @@ func (p *Plan) validate(r *parser) {
 			}
 			rows += b.v - b.y
 			cost += w * (b.u - b.x) * (b.v - b.y)
-			r.check(rows <= 1000000 && cost <= 40*area && cost*int64(p.f) <= 40*2073600*24, "paint budget")
+			r.check(rows <= 1000000 && cost <= limit, "paint budget")
 		}
 		p.peak = max(p.peak, cost)
 	}

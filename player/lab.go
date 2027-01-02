@@ -142,7 +142,11 @@ func inspectLab(ctx context.Context, path string, f *os.File, size int64, packed
 		return out, err
 	}
 	out = loaded{piece: labPiece(path, h), plan: plan, first: first, pcm: pcm}
-	out.sources = []string{"source.lab.txt"}
+	label := filepath.Base(path)
+	if packed {
+		label += " (embedded)"
+	}
+	out.sources = []string{label}
 	out.lines = [][]string{strings.Split(strings.TrimSuffix(strings.ReplaceAll(src, "\r\n", "\n"), "\n"), "\n")}
 	plan.Cues(func(frame, start, end int) bool {
 		out.markers = append(out.markers, marker{frame, start, end, out.sources[0]})
@@ -238,12 +242,23 @@ func labCommand(args []string) int {
 		if !isLab(args[1]) && !strings.EqualFold(filepath.Ext(args[1]), ".rwl") {
 			err = fmt.Errorf("expected .rwl, .lab.txt or .labp")
 		} else {
-			_, err = readPackage(args[1])
+			var w loaded
+			w, err = readPackage(args[1])
+			if err == nil {
+				width, height := w.native()
+				fmt.Printf("Verified %dx%d, %d frames at %d fps\n", width, height, w.count, w.fps)
+				if w.lab {
+					peak, limit := w.plan.Budget()
+					fmt.Printf("Peak paint cost %d of %d units (%d remaining)\n", peak, limit, limit-peak)
+				}
+			}
 		}
+	case len(args) == 4 && args[0] == "-frame":
+		err = previewFrame(args[1], args[2], args[3])
 	case len(args) == 4 && args[0] == "-pack-source":
 		err = packSource(args[1], args[2], args[3])
 	default:
-		fmt.Fprintln(os.Stderr, "usage: lab-player -verify work.rwl|work.lab.txt|work.labp OR -pack-source work.lab.txt track.ogg|track.pcm new.labp")
+		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
 	if err != nil {
