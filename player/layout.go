@@ -41,10 +41,14 @@ func (g *player) toolbar() layoutToolbar {
 	return layoutToolbar{460, 540, 650, 905, "[Art view F]", "Controls", theme, "[Display Layout: " + mode + "]"}
 }
 
-// tall reports whether a piece is taller than it is wide once its 9 x 18
-// pixel cells are drawn. Only the grid decides it; no manifest field is
-// needed, so every existing package keeps its layout.
-func (p piece) tall() bool { return p.h*18 > p.w*9 }
+func (p piece) native() (int, int) {
+	if p.lab {
+		return p.w, p.h
+	}
+	return p.w * 9, p.h * 18
+}
+
+func (p piece) tall() bool { w, h := p.native(); return h > w }
 
 // minArt and minSource are the narrowest artwork column and source pane
 // used by Auto. The artwork column must hold the clock
@@ -71,7 +75,8 @@ func (g *player) vsplit() int {
 	}
 	p := pieces[g.id]
 	artHeight := g.h - 38 - 40
-	want := left + int(float64(artHeight)*float64(p.w*9)/float64(p.h*18)) + 24
+	w, h := p.native()
+	want := left + int(float64(artHeight)*float64(w)/float64(h)) + 24
 	return max(lo, min(hi, want))
 }
 

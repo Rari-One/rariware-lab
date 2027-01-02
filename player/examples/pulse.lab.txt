@@ -1,0 +1,23 @@
+lab 1
+title "Signal"
+canvas 64 48
+time 3 frames at 30 fps
+paper #102030
+
+// Three frames for checking a tenth of a second of sound.
+track light px {
+  0 16
+  2 48 linear
+  3 16 hold
+}
+
+layer field {
+  rect 8 23 48 2 #426074
+}
+
+layer signal {
+  disc @light 24 5 #FFCE80
+}
+
+follow 0 field
+follow 1 signal

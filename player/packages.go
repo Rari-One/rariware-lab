@@ -17,6 +17,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Rari-One/rariware-lab/player/internal/labsource"
 )
 
 const (
@@ -48,11 +50,14 @@ type piece struct {
 	bg               [3]byte
 	sources          []string
 	markers          []marker
+	lab              bool
 }
 type loaded struct {
 	piece
 	raw, pcm []byte
 	lines    [][]string
+	plan     *labsource.Plan
+	first    []byte
 }
 
 var pieces []piece
@@ -61,7 +66,7 @@ func readPackage(path string) (loaded, error) {
 	return inspectPackage(context.Background(), path, true)
 }
 
-// A probe reads only the manifest. Never use its result for playback.
+// A probe reads only the manifest or source prefix. Never use its result for playback.
 func inspectPackage(ctx context.Context, path string, full bool) (loaded, error) {
 	var out loaded
 	bad := fmt.Errorf("invalid or oversized package")
@@ -77,6 +82,9 @@ func inspectPackage(ctx context.Context, path string, full bool) (loaded, error)
 	opened, err := file.Stat()
 	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(st, opened) || opened.Size() != st.Size() {
 		return out, bad
+	}
+	if isLab(path) {
+		return inspectLab(ctx, path, file, opened.Size(), !isText(path), full)
 	}
 	z, err := openArchive(ctx, file, opened.Size())
 	if err != nil {
@@ -126,7 +134,7 @@ func inspectPackage(ctx context.Context, path string, full bool) (loaded, error)
 	if e != nil || len(bg) != 3 {
 		return out, bad
 	}
-	out.piece = piece{m.Title, path, m.Cols, m.Rows, m.FPS, m.Frames, [3]byte(bg), m.Sources, m.Markers}
+	out.piece = piece{m.Title, path, m.Cols, m.Rows, m.FPS, m.Frames, [3]byte(bg), m.Sources, m.Markers, false}
 	size := m.Cols * m.Rows * m.Frames * 5
 	if size > maxFramesBytes {
 		return out, bad

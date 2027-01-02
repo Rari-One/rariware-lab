@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"fmt"
 	"image"
@@ -22,13 +23,13 @@ import (
 // Frame export turns a work into numbered PNG images and a WAV file, for editing.
 // It reads the package and writes files into the folder it is given.
 //
-//	lab-player -export <work.rwl> <output folder> [-size WIDTHxHEIGHT]
+//	lab-player -export <work.rwl|work.lab.txt|work.labp> <output folder> [-size WIDTHxHEIGHT]
 //
-// The default size is 1080x1920 for vertical works and 1920x1080 for the
+// Source defaults to native size. The v1 default is 1080x1920 for vertical works and 1920x1080 for the
 // rest. The work keeps its shape: it is scaled to fit and centred on its
 // own background color.
 
-const exportUsage = "usage: lab-player -export <work.rwl> <output folder> [-size WIDTHxHEIGHT]"
+const exportUsage = "usage: lab-player -export <work.rwl|work.lab.txt|work.labp> <output folder> [-size WIDTHxHEIGHT]"
 
 func exportCommand(face font.Face, args []string, out, errOut io.Writer) int {
 	if len(args) != 2 && !(len(args) == 4 && args[2] == "-size") {
@@ -55,16 +56,25 @@ func exportCommand(face font.Face, args []string, out, errOut io.Writer) int {
 // the scale that fits, the whole-number nearest-neighbour step taken first
 // (so cell edges and Braille dots stay sharp), and the centred target box.
 func exportSize(p piece, w, h int) (int, int, int, image.Rectangle) {
+	nw, nh := p.native()
+	if w == 0 && p.lab {
+		return nw, nh, 1, image.Rect(0, 0, nw, nh)
+	}
 	if w == 0 {
 		w, h = 1920, 1080
 		if p.tall() {
 			w, h = 1080, 1920
 		}
 	}
-	nw, nh := p.w*9, p.h*18
+
 	fit := math.Min(float64(w)/float64(nw), float64(h)/float64(nh))
 	step := max(1, int(math.Ceil(fit-1e-9)))
 	tw, th := int(math.Round(float64(nw)*fit)), int(math.Round(float64(nh)*fit))
+	if p.lab {
+		step = 1
+		tw = max(tw, 1)
+		th = max(th, 1)
+	}
 	x, y := (w-tw)/2, (h-th)/2
 	return w, h, step, image.Rect(x, y, x+tw, y+th)
 }
@@ -90,6 +100,9 @@ func exportWork(face font.Face, path, dir string, w, h int) (string, error) {
 		g.mask(rune(binary.LittleEndian.Uint16(work.raw[i:])))
 	}
 	workers := min(8, max(1, runtime.NumCPU()))
+	if p.lab {
+		workers = 1
+	}
 	errs := make([]error, workers)
 	var wg sync.WaitGroup
 	for id := 0; id < workers; id++ {
@@ -151,19 +164,26 @@ func clearExport(dir string) error {
 // with its own buffers. Masks are only read here.
 func exportFrames(g *player, work loaded, dir string, w, h, step int, box image.Rectangle, first, workers, stride int) error {
 	p := work.piece
-	native := image.NewRGBA(image.Rect(0, 0, p.w*9, p.h*18))
+	nw, nh := p.native()
+	native := image.NewRGBA(image.Rect(0, 0, nw, nh))
 	big := native
 	if step > 1 {
-		big = image.NewRGBA(image.Rect(0, 0, p.w*9*step, p.h*18*step))
+		big = image.NewRGBA(image.Rect(0, 0, nw*step, nh*step))
 	}
 	canvas := image.NewRGBA(image.Rect(0, 0, w, h))
 	bg := color.RGBA{p.bg[0], p.bg[1], p.bg[2], 255}
 	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
 	for n := first; n < p.count; n += workers {
-		frame := work.raw[n*stride : (n+1)*stride]
-		for i := 0; i < p.w*p.h; i++ {
-			v := frame[i*5:]
-			paintCell(native.Pix, p.w, i, v, g.masks[rune(binary.LittleEndian.Uint16(v))], p.bg)
+		if p.lab {
+			if err := work.plan.Paint(context.Background(), n, native.Pix); err != nil {
+				return err
+			}
+		} else {
+			frame := work.raw[n*stride : (n+1)*stride]
+			for i := 0; i < p.w*p.h; i++ {
+				v := frame[i*5:]
+				paintCell(native.Pix, p.w, i, v, g.masks[rune(binary.LittleEndian.Uint16(v))], p.bg)
+			}
 		}
 		if step > 1 {
 			draw.NearestNeighbor.Scale(big, big.Bounds(), native, native.Bounds(), draw.Src, nil)

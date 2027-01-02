@@ -246,6 +246,9 @@ func (g *player) paint() {
 	}
 }
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "-verify" || os.Args[1] == "-pack-source") {
+		os.Exit(labCommand(os.Args[1:]))
+	}
 	f, err := opentype.Parse(mono)
 	if err != nil {
 		panic(err)
