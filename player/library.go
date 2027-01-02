@@ -29,8 +29,8 @@ func (g *player) openPath(path string) {
 
 func (g *player) requestPath(path string) {
 	abs, err := filepath.Abs(path)
-	if err != nil || !strings.EqualFold(filepath.Ext(path), ".rwl") {
-		g.showError("Choose a .rwl artwork file: " + filepath.Base(path))
+	if err != nil || !strings.EqualFold(filepath.Ext(path), ".rwl") && !isLab(path) {
+		g.showError("Choose .rwl, .lab.txt or .labp: " + filepath.Base(path))
 		return
 	}
 	for i, p := range pieces {
@@ -39,7 +39,8 @@ func (g *player) requestPath(path string) {
 			return
 		}
 	}
-	if len(pieces) >= 128 {
+	// Allow one explicit source open even with 128 legacy cards.
+	if len(pieces) >= 128 && !(len(pieces) == 128 && isLab(path)) {
 		g.showError("Library is full. Could not open " + filepath.Base(path))
 		return
 	}
@@ -49,13 +50,13 @@ func (g *player) requestPath(path string) {
 func (g *player) openDrop(files fs.FS) {
 	entries, err := fs.ReadDir(files, ".")
 	if err != nil || len(entries) != 1 {
-		g.showError("Drop one .rwl artwork at a time.")
+		g.showError("Drop one artwork at a time.")
 		return
 	}
 	entry := entries[0]
 	path, ok := entry.(e.AbsPather)
 	if !ok || entry.IsDir() {
-		g.showError("Choose a .rwl artwork file: " + entry.Name())
+		g.showError("Choose .rwl, .lab.txt or .labp: " + entry.Name())
 		return
 	}
 	g.openPath(path.AbsPath())
@@ -97,17 +98,17 @@ func (g *player) emptyMessage() string {
 	case g.wanted != nil:
 		return "Opening artwork…"
 	case errors.Is(g.libraryErr, fs.ErrNotExist):
-		return "Couldn’t find the artworks folder beside the player. If you downloaded the showcase, extract the whole archive and open the player again. You can also drop a .rwl file here."
+		return "Couldn’t find the artworks folder beside the player. If you downloaded the showcase, extract the whole archive and open the player again. You can also drop a .rwl, .lab.txt or .labp file here."
 	case g.libraryErr != nil:
 		return "Couldn’t read the artworks folder: " + g.libraryDir
 	case len(pieces) > 0 && len(g.failed) == len(pieces):
-		return "No works opened. Select a title to retry or drop another .rwl file here."
+		return "No works opened. Select a title to retry or drop another artwork here."
 	case len(pieces) > 0:
-		return "Choose a work from the library or drop a .rwl file here."
+		return "Choose a work from the library or drop a .rwl, .lab.txt or .labp file here."
 	case g.skipped > 0:
-		return "No playable artworks found. Drop a .rwl file here to play it."
+		return "No playable artworks found. Drop a .rwl, .lab.txt or .labp file here to play it."
 	default:
-		return "No artworks here yet. Drop a .rwl file here to play it."
+		return "No artworks here yet. Drop a .rwl, .lab.txt or .labp file here to play it."
 	}
 }
 

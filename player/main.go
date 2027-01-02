@@ -22,6 +22,7 @@ import (
 var mono []byte
 
 type player struct {
+	labPlayback
 	loading
 	id, last int
 	view
@@ -231,6 +232,14 @@ func paintCell(pixels []byte, cols, i int, v []byte, a *image.Alpha, bg [3]byte)
 func (g *player) paint() {
 	p := pieces[g.id]
 	n := g.frame()
+	if p.lab {
+		g.presentLab(n)
+		if g.upload {
+			g.tex.WritePixels(g.pixels)
+			g.upload = false
+		}
+		return
+	}
 	if n != g.last {
 		stride := p.w * p.h * 5
 		f := g.raw[n*stride : (n+1)*stride]
@@ -268,7 +277,7 @@ func main() {
 	}
 	g.libraryDir = filepath.Join(filepath.Dir(exe), "artworks")
 	g.beginScan(os.Args[1:])
-	defer g.cancelLoading()
+	defer g.closeLibrary()
 	defer g.stopTrack()
 	g.nav = true
 	setWindowIcon()

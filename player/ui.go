@@ -46,8 +46,15 @@ func (g *player) activate(i int, p loaded, makeTrack func([]byte) (*audio.Player
 		g.showError("Audio unavailable for " + filepath.Base(p.path))
 		return err
 	}
-	pixels := make([]byte, p.w*p.h*9*18*4)
-	tex := e.NewImage(p.w*9, p.h*18)
+	w, h := p.native()
+	pixels := make([]byte, w*h*4)
+	tex := e.NewImage(w, h)
+	g.labPlayback.join(true)
+	g.labPlayback = labPlayback{}
+	if p.lab {
+		g.labPlayback = labPlayback{plan: p.plan, back: pixels, upload: true}
+		pixels = p.first
+	}
 	g.stopTrack()
 	g.sound = next
 	if i == len(pieces) {
@@ -61,6 +68,9 @@ func (g *player) activate(i int, p loaded, makeTrack func([]byte) (*audio.Player
 	g.scrubbing = false
 	g.dragging = false
 	g.last = -1
+	if p.lab {
+		g.last = 0
+	}
 	g.raw = p.raw
 	g.lines = p.lines
 	g.line = 0
@@ -97,13 +107,13 @@ func (g *player) frame() int {
 }
 func (g *player) activeMarker() *marker {
 	m := pieces[g.id].markers
-	n := g.frame()
+	n := g.displayedFrame()
 	i := sort.Search(len(m), func(i int) bool { return m[i].Frame > n })
 	if i == 0 {
 		return nil
 	}
 	mark := m[i-1]
-	if mark.EndLine > mark.Line {
+	if !pieces[g.id].lab && mark.EndLine > mark.Line {
 		end := pieces[g.id].count
 		if i < len(m) {
 			end = m[i].Frame
@@ -403,7 +413,8 @@ func (g *player) Draw(s *e.Image) {
 	if g.tex != nil && bottom > top {
 		g.paint()
 		p := pieces[g.id]
-		aw, ah := float64(p.w*9), float64(p.h*18)
+		nw, nh := p.native()
+		aw, ah := float64(nw), float64(nh)
 		scale := math.Min(float64(artRight-artLeft)/aw, float64(bottom-top)/ah)
 		x0 := float64(artLeft) + (float64(artRight-artLeft)-aw*scale)/2
 		y0 := float64(top) + (float64(bottom-top)-ah*scale)/2

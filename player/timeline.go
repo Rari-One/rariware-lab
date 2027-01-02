@@ -68,7 +68,7 @@ func (g *player) drawTimeline(s *e.Image) {
 	colors := g.colors()
 	ink, accent := colors.ink, colors.accent
 	t, p := g.timeline(), pieces[g.id]
-	frame := g.frame()
+	frame := g.displayedFrame()
 	label := clockLabel(frame, p.fps) + " / " + clockLabel(p.count, p.fps)
 	text.Draw(s, label, g.face, g.left()+6, t.y+5, ink)
 	vector.DrawFilledRect(s, float32(t.left), float32(t.y), float32(t.right-t.left+1), 2, colors.divider, false)

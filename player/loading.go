@@ -161,7 +161,11 @@ func (g *player) pollLoading(enter bool) {
 		g.wanted = nil
 		i := result.request.id
 		if result.err != nil {
-			g.showError("Could not open " + filepath.Base(result.request.path))
+			message := "Could not open " + filepath.Base(result.request.path)
+			if isLab(result.request.path) {
+				message += ": " + result.err.Error()
+			}
+			g.showError(message)
 		} else if g.activate(i, result.work, openTrack) == nil {
 			if g.failed[i] {
 				delete(g.failed, i)

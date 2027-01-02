@@ -222,8 +222,8 @@ func inspectPackage(ctx context.Context, path string, full bool) (loaded, error)
 	return out, nil
 }
 
-// Keep only the lexicographically first 128 candidates, even when the
-// filesystem returns names out of order. Read in cancellable batches.
+// Reserve the first 128 candidates for v1, filling unused places with Lab
+// sources. Sort the retained names together before probing.
 func scanLibrary(ctx context.Context, dir string, full bool, more func() bool) (items []piece, skipped int, err error) {
 	d, err := os.Open(dir)
 	if err != nil {
@@ -243,10 +243,15 @@ func scanLibrary(ctx context.Context, dir string, full bool, more func() bool) (
 		batch, e := d.ReadDir(128)
 		for _, f := range batch {
 			name := f.Name()
-			if !strings.EqualFold(filepath.Ext(name), ".rwl") {
+			if !strings.EqualFold(filepath.Ext(name), ".rwl") && !isLab(name) {
 				continue
 			}
-			at := sort.SearchStrings(names, name)
+			at := sort.Search(len(names), func(i int) bool {
+				if isLab(names[i]) != isLab(name) {
+					return isLab(names[i])
+				}
+				return names[i] >= name
+			})
 			names = append(names, "")
 			copy(names[at+1:], names[at:])
 			names[at] = name
@@ -269,6 +274,7 @@ func scanLibrary(ctx context.Context, dir string, full bool, more func() bool) (
 			seen = 0
 		}
 	}
+	sort.Strings(names)
 	for _, name := range names {
 		if ctx.Err() != nil {
 			return nil, 0, ctx.Err()

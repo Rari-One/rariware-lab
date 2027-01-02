@@ -119,7 +119,7 @@ func (g *player) drawListing(s *e.Image) {
 	for row := 0; row < g.rowsVisible() && g.line+row < len(g.listing); row++ {
 		index := g.line + row
 		y := top + row*rowHeight
-		if g.follow && marker != nil && marker.File == pieces[g.id].sources[g.file] && marker.Line == index+1 {
+		if g.follow && marker != nil && marker.File == pieces[g.id].sources[g.file] && (marker.Line == index+1 || pieces[g.id].lab && marker.Line <= index+1 && index+1 <= marker.EndLine) {
 			vector.DrawFilledRect(s, float32(left), float32(y), float32(g.w-left), rowHeight, p.selected, false)
 			vector.DrawFilledRect(s, float32(left), float32(y), 3, rowHeight, p.accent, false)
 		}
