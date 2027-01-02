@@ -41,10 +41,15 @@ type view struct {
 }
 
 func (g *player) activate(i int, p loaded, makeTrack func([]byte) (*audio.Player, error)) error {
-	next, err := makeTrack(p.pcm)
-	if err != nil {
-		g.showError("Audio unavailable for " + filepath.Base(p.path))
-		return err
+	// Validation and decoding have already succeeded, even in silent mode.
+	var next *audio.Player
+	if !g.silent {
+		var err error
+		next, err = makeTrack(p.pcm)
+		if err != nil {
+			g.showError("Audio unavailable for " + filepath.Base(p.path))
+			return err
+		}
 	}
 	w, h := p.native()
 	pixels := make([]byte, w*h*4)
@@ -82,6 +87,9 @@ func (g *player) activate(i int, p loaded, makeTrack func([]byte) (*audio.Player
 	g.since = 0
 	g.start = time.Now()
 	g.status = ""
+	if g.silent && len(p.pcm) > 0 {
+		g.showError("Silent mode — playing without sound.")
+	}
 	g.pixels = pixels
 	if g.tex != nil {
 		g.tex.Deallocate()

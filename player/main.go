@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"fmt"
+	"strings"
 
 	"encoding/binary"
 
@@ -22,6 +24,7 @@ import (
 var mono []byte
 
 type player struct {
+	silent bool
 	labPlayback
 	loading
 	id, last int
@@ -254,7 +257,29 @@ func (g *player) paint() {
 		g.last = n
 	}
 }
+
+const usage = `lab-player [-silent] [artwork]
+lab-player -verify artwork
+lab-player -pack-source work.lab.txt track.ogg|track.pcm new.labp
+lab-player -export artwork folder [-size WIDTHxHEIGHT]
+
+Open .rwl, .lab.txt or .labp. Use -silent to play without an audio device.`
+
+func playbackError(err error) error {
+	// The device may fail in a framework hook before Update. Ebitengine
+	// cannot start another game loop in the same process.
+	if strings.Contains(err.Error(), "audio: audio error: oto:") {
+		return fmt.Errorf("audio output failed. Restart with -silent before the optional artwork path to play without sound. Backend error: %w", err)
+	}
+	return err
+}
+
 func main() {
+	if len(os.Args) == 2 && (os.Args[1] == "--help" || os.Args[1] == "-h" || os.Args[1] == "-help") {
+		fmt.Println(usage)
+		return
+	}
+
 	if len(os.Args) > 1 && (os.Args[1] == "-verify" || os.Args[1] == "-pack-source") {
 		os.Exit(labCommand(os.Args[1:]))
 	}
@@ -270,21 +295,39 @@ func main() {
 		// Headless: no window, no sound device. See export.go.
 		os.Exit(exportCommand(face, os.Args[2:], os.Stdout, os.Stderr))
 	}
-	g := player{face: face, masks: map[rune]*image.Alpha{}}
+	args := os.Args[1:]
+	silent := len(args) > 0 && args[0] == "-silent"
+	if silent {
+		args = args[1:]
+	}
+	if len(args) > 1 || len(args) == 1 && strings.HasPrefix(args[0], "-") {
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(2)
+	}
+	if err := runWindow(face, args, silent); err != nil {
+		fmt.Fprintln(os.Stderr, "Lab Player:", playbackError(err))
+		os.Exit(1)
+	}
+}
+
+func runWindow(face font.Face, args []string, silent bool) error {
+	g := player{silent: silent, face: face, masks: map[rune]*image.Alpha{}}
 	exe, err := os.Executable()
 	if err != nil {
-		panic(err)
+		return err
 	}
 	g.libraryDir = filepath.Join(filepath.Dir(exe), "artworks")
-	g.beginScan(os.Args[1:])
+	g.beginScan(args)
 	defer g.closeLibrary()
 	defer g.stopTrack()
 	g.nav = true
 	setWindowIcon()
-	e.SetWindowTitle("RariWare Lab Player")
+	title := "RariWare Lab Player"
+	if silent {
+		title += " — Silent mode"
+	}
+	e.SetWindowTitle(title)
 	e.SetWindowSize(1180, 860)
 	e.SetWindowResizingMode(e.WindowResizingModeEnabled)
-	if err = e.RunGameWithOptions(&g, &e.RunGameOptions{X11ClassName: "lab-player", X11InstanceName: "lab-player"}); err != nil {
-		panic(err)
-	}
+	return e.RunGameWithOptions(&g, &e.RunGameOptions{X11ClassName: "lab-player", X11InstanceName: "lab-player"})
 }
