@@ -123,6 +123,7 @@ func TestMutation(t *testing.T) {
 func FuzzRead(f *testing.F) {
 	f.Add(source())
 	f.Add(scene(dot))
+	f.Add(lit)
 	f.Fuzz(func(t *testing.T, s string) {
 		if len(s) > 262145 {
 			return

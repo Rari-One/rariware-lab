@@ -80,7 +80,7 @@ Use ordinary local files. A silent piece travels as one .lab.txt file. For sound
 
 For contributions, keep the editable text, credit and licensing notes. Include a recording only with permission. Check embedded comments and audio metadata for private details. Keep generated packs and frame folders out of Git. Explain the intended loop, what to look for and one simple edit a learner can try.
 
-## Quick language reference
+## Lab 1 quick language reference
 
 The fixed header lines in order are lab 1, title "Name", canvas W H, time N frames at F fps, paper #RRGGBB. Then declare tracks, shapes, one or more layers and finally optional follow lines. Each table row with braces stands for an opening line ending in {, one or more body lines and a closing line containing }. Use one statement per line. Put a space before an opening brace and a closing brace on its own line. Use ordinary spaces, LF or CRLF. Blank lines and whole lines beginning with // are fine. No trailing comments, tabs, escapes, semicolons or calculations.
 
@@ -136,6 +136,59 @@ layer water {
 
 The extra crest fills the edge. Frame 95 should flow into frame 0, even though their pixels can differ. Different endpoint values are legal. The verifier cannot tell a deliberate repeat or a hidden offscreen reset from an unintended jump. Inspect the seam at playback speed.
 
+## Try moving light with lab 2
+
+Use the source-enabled build with lab 2 support. Keep existing lab 1 files as they are. A new header opts into different costs and reserved names. An older player cannot open lab 2. The extensions and audio envelope stay the same.
+
+Open [Saltglass](examples/saltglass.lab.txt), a four-second landscape study. Watch frame 48 as the sun rises and the cloud thins. Change the middle fog value from 36 to 180 and compare the two previews using new filenames. Notice how the overlapping circles make a single cloud. Try changing the high color at frame 48 while keeping the keys at 0 and 96 equal.
+
+~~~sh
+./lab-player -verify examples/saltglass.lab.txt
+./lab-player -frame examples/saltglass.lab.txt 48 noon.png
+./lab-player examples/saltglass.lab.txt
+~~~
+
+Keep the five header lines, starting with **lab 2**. Paper stays a literal color. Write tracks, optionally one sky, shapes, layers and finally follow cues, in that order. The following is a complete short example.
+
+~~~text
+lab 2
+title "Evening"
+canvas 320 180
+time 96 frames at 24 fps
+paper #121C33
+track top rgb {
+  0 #151A46
+  48 #843E64 smooth
+  96 #151A46 smooth
+}
+track lamp alpha cycle 24 {
+  0 80
+  12 230 smooth
+  24 80 smooth
+}
+track bob px cycle 48 {
+  0 106
+  24 112 smooth
+  48 106 smooth
+}
+sky {
+  0 @top
+  179 #FEB778
+}
+layer dock {
+  halo 160 @bob-2 28 #FF9B46 alpha @lamp
+  disc 160 @bob-2 5 #FFF4CF
+  rect 0 116 320 64 #1C3051
+}
+follow 0 dock
+~~~
+
+- New reserved words are rgb, alpha, cycle and sky. A track declares px, rgb (#RRGGBB) or alpha (integer 0–255). Use an earlier track of the requested type. After the type, optional **cycle P** repeats every P frames. P is positive and divides N exactly. End the keys at P instead of N. The last key is the boundary. At frame P the first key plays again. Interpolate each channel independently with the same key modes, rounding once to nearest with ties away from zero.
+- Only disc and halo centers and stamp translations in layers allow one signed literal offset on a px track, like **@bob-2** or **@bob+0.5**. No spaces, second track or calculations. Round the magnitude to 1/256 px before adding to the rounded track. It must round above zero. Both the literal and final coordinate stay within ±4096 px.
+- Sky replaces the background fill. Use 2–4 increasing integer rows from 0 to height minus one. Each takes a color or rgb track. The painter mixes between stops by row after evaluating the tracks. Paper still fills export margins.
+- Every layer mark accepts a literal color or rgb track followed by optional **alpha amount** (literal or alpha track, default 255). Solids mix each covered sample with the previous color in byte space. A stamp blends the union of its parts once. Separate marks blend separately. A halo adds its rounded falloff scaled by alpha, saturating at 255. Draw opaque foreground shapes last to block the light. No changes inside shape definitions.
+- Keep all lab 1 size, row, expansion, frame and rate ceilings. For lab 2 start with 8 × area, add 24 × height for sky, 64 per expanded part even offscreen and 8 per clipped part-row. Add work per clipped box pixel of 4 for opaque solids, 12 for translucent solids, 20 for translucent stamp parts, 16 for halos or 20 for translucent halos. Alpha tracks always use the higher cost, even at zero or full opacity. An explicit constant 255 uses the opaque cost. A near-limit lab 1 scene may need simplifying to fit lab 2.
+
 ## Pack one recording
 
 Use a track you can share. The player packs the supplied bytes locally. It never searches for a filename in the artwork, runs a tool, trims, pads, converts or generates sound.
@@ -151,6 +204,18 @@ Use a track you can share. The player packs the supplied bytes locally. It never
 ~~~
 
 Play signal.labp and check the loop. Editing the separate text does not update a packed copy. Repeat the packing command with the edited text and a new output name, such as signal-v2.labp. Verify and drop that new file onto the player. The output must be a **new filename** in an existing trusted directory on a volume supporting hard links. If it already exists, pick another name. The packer verifies a temporary file before linking it into place. An audio length error means the sample count differs from the visual timeline. Correct the recording or the frame count and recheck the last key and cues.
+
+### Line up picture and sound
+
+Compose or record separately. At playback the **one .labp file** contains both the exact text and the recording. There is no second file to start. For Saltglass use exactly 192,000 stereo sample frames. Start the recording at frame zero. At 24 fps each picture spans 2,000 stereo frames. The Follow changes at 0, 24, 48 and 72 line up with samples 0, 48,000, 96,000 and 144,000. At 192,000 the next loop begins. Check the seam in your editor.
+
+~~~sh
+./lab-player -pack-source examples/saltglass.lab.txt shore.pcm shore.labp
+./lab-player -verify shore.labp
+./lab-player -export shore.labp shore-frames
+~~~
+
+Use your own matching shore.pcm or substitute an authorized shore.ogg. A wrong length fails without padding or trimming. For other rates seek to the first sample at or after frame n, rounding n × 48,000 / FPS up. Playback follows the audio position, pausing and seeking both together. Silent playback uses elapsed time. Export writes the decoded WAV and a native PNG per frame. Import the sequence at its declared FPS with the WAV at zero. Display Layout only rearranges the panes. Landscape and portrait use identical timing. No Python or encoder is needed for playback.
 
 ### Optional Ogg preparation
 
@@ -173,9 +238,9 @@ The first 32 bytes use little-endian integers. Bytes 0–7 are ASCII LABSOUND. B
 - Up to 256 KiB text, 12,000 physical lines, 512 bytes per line without newline and 65,536 tokens. Up to 64 tracks of 2–64 keys each, 64 shapes of 1–32 parts, 8 nonempty layers and 1,024 cues.
 - Width and height 1–1,920, area ≤2,073,600 pixels, 1–30 integer fps and 1–1,800 frames. Require 3 × W × H × N ≤2 GiB even though no frame sequence is stored. Try 540 × 960 at 24 fps first.
 - At most 2,048 layer marks, 4,096 expanded primitives per frame, 2 million expanded primitive visits per loop and 1 million clipped primitive-row visits per frame. A stamp counts all its parts. Hidden geometry still costs work.
-- Each frame starts at 8 × canvas area. Add 4 per pixel in each outward-rounded clipped bounding box, or 16 for a halo. Stay within 40 × canvas area per frame and peak cost × fps ≤1,990,656,000. Shrink large halos or use fewer overlapping shapes if a frame is rejected. Passing limits cannot guarantee smooth playback on every machine.
+- Each lab 1 frame starts at 8 × canvas area. Add 4 per pixel in each outward-rounded clipped bounding box, or 16 for a halo. Stay within 40 × canvas area per frame and peak cost × fps ≤1,990,656,000. Shrink large halos or use fewer overlapping shapes if a frame is rejected. Passing limits cannot guarantee smooth playback on every machine.
 
-This first vocabulary supports stylized light, silhouettes and repeated motifs. It has no paths, gradient fills, transparency, general blur or arbitrary Python conversion.
+Lab 1 supports stylized light, silhouettes and repeated motifs. It has no paths, gradient fills, transparency, general blur or arbitrary Python conversion.
 
 ### Reading a budget error
 

@@ -28,6 +28,9 @@ type prim struct {
 }
 
 type draw struct {
+	tint, opacity []int32
+	alpha         byte
+	stamp         bool
 	prim
 	tx, ty []int32
 	shift  point
@@ -36,6 +39,8 @@ type draw struct {
 
 // Plan holds immutable geometry and prevalidated, frame-indexed coordinates.
 type Plan struct {
+	second     bool
+	sky        []stop
 	w, h, n, f int
 	title      string
 	paper      rgb
@@ -57,6 +62,8 @@ func (e fault) Error() string {
 }
 
 type parser struct {
+	second            bool
+	kinds             map[string]string
 	ctx               context.Context
 	rest              string
 	ln, start, tokens int
@@ -164,6 +171,9 @@ var idRE = regexp.MustCompile("^[a-z][a-z0-9_]{0,30}$")
 
 func (r *parser) decl() string {
 	n := r.t[1]
+	if r.second {
+		r.check(!strings.Contains(" rgb alpha cycle sky ", " "+n+" "), "reserved name")
+	}
 	r.check(idRE.MatchString(n) && !strings.Contains(" lab title canvas time frames at fps paper track px hold linear smooth shape layer follow rect disc triangle halo stamp ", " "+n+" ") && !r.names[n] && r.t[len(r.t)-1] == "{", "invalid declaration or duplicate")
 	r.names[n] = true
 	return n
@@ -171,26 +181,35 @@ func (r *parser) decl() string {
 
 func (r *parser) coord(s string) (int64, []int32) {
 	if strings.HasPrefix(s, "@") {
-		v, ok := r.tracks[s[1:]]
-		r.check(ok, "expected earlier px track")
-		return 0, v
+		name := s[1:]
+		var offset int64
+		if i := strings.IndexAny(name, "+-"); r.second && i >= 0 {
+			offset = r.num(name[i+1:])
+			r.check(offset > 0, "positive offset magnitude")
+			if name[i] == '-' {
+				offset = -offset
+			}
+			name = name[:i]
+		}
+		r.check(r.kinds[name] == "px", "expected earlier px track")
+		return offset, r.tracks[name]
 	}
 	return r.num(s), nil
 }
 
-func (r *parser) track(n int) []int32 {
+func (r *parser) track(n, period int, kind string) []int32 {
 	out := make([]int32, n)
 	r.next()
 	r.arity(2)
 	r.check(r.t[0] == "0", "initial key")
-	a, A := 0, r.num(r.t[1])
+	a, A := 0, r.value(kind, r.t[1])
 	r.next()
 	for count := 1; !r.is("}"); count++ {
 		r.arity(3)
-		b, B := r.u(r.t[0]), r.num(r.t[1])
-		r.check(count < 64 && b > a && b <= n, "key range or order")
+		b, B := r.u(r.t[0]), r.value(kind, r.t[1])
+		r.check(count < 64 && b > a && b <= period, "key range or order")
 		h := int64(b - a)
-		// h <= 1800, |A|,|B| <= 2^20. Weighted sum < 2^53.
+		// h <= 1800, |A|,|B| <= 2^20. Scalar weighted sum < 2^53. RGB is mixed per byte.
 		for j := a; j < b; j++ {
 			d := int64(j - a)
 			p, q := d, h
@@ -204,13 +223,24 @@ func (r *parser) track(n int) []int32 {
 			default:
 				r.check(false, "key mode")
 			}
-			out[j] = int32(round((q-p)*A+p*B, q))
+			if kind == "rgb" {
+				out[j] = pack(mix(unpack(int32(A)), unpack(int32(B)), p, q))
+			} else {
+				out[j] = int32(round((q-p)*A+p*B, q))
+			}
 		}
 		a, A = b, B
 		r.next()
 	}
 	r.arity(1)
-	r.check(a == n, "last key must equal frame count")
+	if !r.second {
+		r.check(a == period, "last key must equal frame count")
+	} else {
+		r.check(a == period, "last key must equal period or frame count")
+	}
+	for j := period; j < n; j++ {
+		out[j] = out[j-period]
+	}
 	return out
 }
 
@@ -228,12 +258,24 @@ func (r *parser) mark(local bool, pl *Plan) prim {
 	if local {
 		r.arity(size)
 	} else {
-		r.arity(size + 1)
-		d.col = r.color(t[size])
+		d.alpha = 255
+		if r.second && len(t) == size+3 {
+			r.check(t[size+1] == "alpha", "expected alpha")
+			a := t[size+2]
+			if strings.HasPrefix(a, "@") {
+				d.opacity = r.ref(a, "alpha")
+			} else {
+				d.alpha = byte(r.value("alpha", a))
+			}
+		} else {
+			r.arity(size + 1)
+		}
+		d.col, d.tint = r.paint(t[size])
 	}
 	xy := func(i int) point { return point{r.num(t[i]), r.num(t[i+1])} }
 	switch k {
 	case "stamp":
+		d.stamp = true
 		parts, ok := r.shapes[t[1]]
 		r.check(ok, "expected earlier shape")
 		d.shift.x, d.tx = r.coord(t[2])
@@ -261,6 +303,13 @@ func (r *parser) mark(local bool, pl *Plan) prim {
 		} else {
 			d.a.x, d.tx = r.coord(t[1])
 			d.a.y, d.ty = r.coord(t[2])
+			// Keep offsets in the same checked translation as stamp offsets.
+			if d.tx != nil {
+				d.shift.x, d.a.x = d.a.x, 0
+			}
+			if d.ty != nil {
+				d.shift.y, d.a.y = d.a.y, 0
+			}
 		}
 		d.b.x = r.num(t[3])
 		r.check(d.b.x > 0, "positive radius")
@@ -287,8 +336,10 @@ func compile(ctx context.Context, src string, header bool) (result *Plan, err er
 	r.check(len(src) <= 256<<10, "source size")
 	r.next()
 	r.arity(2)
-	r.check(r.is("lab") && r.t[1] == "1", "version")
-	p := &Plan{}
+	r.second = r.t[1] == "2"
+	r.check(r.is("lab") && (r.second || r.t[1] == "1"), "version")
+	r.kinds = make(map[string]string)
+	p := &Plan{second: r.second}
 	r.next()
 	r.arity(2)
 	s := r.t[1]
@@ -314,11 +365,22 @@ func compile(ctx context.Context, src string, header bool) (result *Plan, err er
 	}
 	r.next()
 	for r.is("track") {
-		r.arity(4)
-		r.check(len(r.tracks) < 64 && r.t[2] == "px", "track type/count")
+		period := p.n
+		if r.second && len(r.t) == 6 {
+			period = r.u(r.t[4])
+			r.check(r.t[3] == "cycle" && period > 0 && p.n%period == 0, "cycle must divide timeline")
+		} else {
+			r.arity(4)
+		}
+		kind := r.t[2]
+		r.check(len(r.tracks) < 64 && (kind == "px" || r.second && (kind == "rgb" || kind == "alpha")), "track type/count")
 		name := r.decl()
-		r.tracks[name] = r.track(p.n)
+		r.kinds[name] = kind
+		r.tracks[name] = r.track(p.n, period, kind)
 		r.next()
+	}
+	if r.second && r.is("sky") {
+		r.readSky(p)
 	}
 	for r.is("shape") {
 		r.arity(3)

@@ -9,6 +9,8 @@ import (
 
 type pixel [4]rgb
 type job struct {
+	alpha byte
+	group int
 	prim
 	box
 }
@@ -36,7 +38,7 @@ func floor(a, b int64) int64 {
 	return q
 }
 
-func (j job) triangle(line []pixel, y int64) {
+func (j job) triangle(line []pixel, y int64, mask *coverage) {
 	v := [4]point{j.a, j.b, j.c, j.a}
 	for i := int64(0); i < 4; i++ {
 		lo, hi := j.x, j.u
@@ -57,14 +59,14 @@ func (j job) triangle(line []pixel, y int64) {
 			}
 		}
 		for x := lo; x < hi; x++ {
-			line[x][i] = j.col
+			j.put(line, x, i, mask)
 		}
 	}
 }
 
-func (j job) row(line []pixel, y int64) {
+func (j job) row(line []pixel, y int64, mask *coverage) {
 	if j.k == "triangle" {
-		j.triangle(line, y)
+		j.triangle(line, y, mask)
 		return
 	}
 	for x := j.x; x < j.u; x++ {
@@ -77,13 +79,16 @@ func (j job) row(line []pixel, y int64) {
 			}
 			for c, v := range j.col {
 				a := (int64(v)*rem + j.b.x/2) / j.b.x
+				if j.alpha < 255 {
+					a = (a*int64(j.alpha) + 127) / 255
+				}
 				for i := range dst {
 					dst[i][c] = byte(min(255, int64(dst[i][c])+a))
 				}
 			}
 			continue
 		}
-		if j.k == "rect" && x*256 >= j.a.x && x*256+256 <= j.a.x+j.b.x && y*256 >= j.a.y && y*256+256 <= j.a.y+j.b.y {
+		if j.alpha == 255 && j.k == "rect" && x*256 >= j.a.x && x*256+256 <= j.a.x+j.b.x && y*256 >= j.a.y && y*256+256 <= j.a.y+j.b.y {
 			*dst = pixel{j.col, j.col, j.col, j.col}
 			continue
 		}
@@ -98,7 +103,7 @@ func (j job) row(line []pixel, y int64) {
 				hit = dx*dx+dy*dy <= j.b.x*j.b.x
 			}
 			if hit {
-				dst[i] = j.col
+				j.put(line, x, i, mask)
 			}
 		}
 	}
@@ -131,7 +136,18 @@ func (p *Plan) Paint(ctx context.Context, n int, out []byte) error {
 		if g.k == "triangle" && cross(g.a, g.b, g.c) < 0 {
 			g.b, g.c = g.c, g.b
 		}
-		jobs = append(jobs, job{g, b})
+		a := d.alpha
+		if d.tint != nil {
+			g.col = unpack(d.tint[n])
+		}
+		if d.opacity != nil {
+			a = byte(d.opacity[n])
+		}
+		group := 0
+		if d.stamp && a < 255 {
+			group = d.line
+		}
+		jobs = append(jobs, job{a, group, g, b})
 		for y := b.y; y < b.v; y++ {
 			index[y+1]++
 		}
@@ -167,19 +183,35 @@ func (p *Plan) Paint(ctx context.Context, n int, out []byte) error {
 				return
 			}
 			line := make([]pixel, p.w)
+			var mask coverage
+			if p.second {
+				mask.bits = make([]byte, p.w)
+				mask.touched = make([]uint16, 0, p.w)
+			}
 			for y := lane; y < p.h; y += workers {
 				at := y * p.w * 4
 				if ctx.Err() != nil {
 					return
 				}
+				base := p.background(n, y)
 				for x := range line {
-					line[x] = pixel{p.paper, p.paper, p.paper, p.paper}
+					line[x] = pixel{base, base, base, base}
 				}
-				for i, id := range ids[index[y]:index[y+1]] {
+				row := ids[index[y]:index[y+1]]
+				for i, id := range row {
 					if i%64 == 0 && ctx.Err() != nil {
 						return
 					}
-					jobs[id].row(line, int64(y))
+					j := &jobs[id]
+					j.row(line, int64(y), &mask)
+					// Clipping can remove intervening parts, but each stamp's
+					// surviving parts remain contiguous in source order.
+					if j.group != 0 && (i+1 == len(row) || jobs[row[i+1]].group != j.group) {
+						if ctx.Err() != nil {
+							return
+						}
+						mask.flush(line, j.col, j.alpha)
+					}
 				}
 				for x := range line {
 					v := &line[x]

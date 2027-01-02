@@ -19,7 +19,37 @@ func oracle(p *Plan, n int) []byte {
 			for _, oy := range []int64{64, 192} {
 				for _, ox := range []int64{64, 192} {
 					c := p.paper
+					for i := 1; i < len(p.sky); i++ {
+						a, b := p.sky[i-1], p.sky[i]
+						if y > b.row {
+							continue
+						}
+						for k := range 3 {
+							channel := func(v stop) int {
+								if v.tint != nil {
+									return int(v.tint[n]>>(16-8*k)) & 255
+								}
+								return int(v.col[k])
+							}
+							h := b.row - a.row
+							c[k] = byte((2*((b.row-y)*channel(a)+(y-a.row)*channel(b)) + h) / (2 * h))
+						}
+						break
+					}
+					last := 0
 					for _, d := range p.list {
+						if last == d.line {
+							continue
+						}
+						if d.tint != nil {
+							for k := range 3 {
+								d.col[k] = byte(d.tint[n] >> (16 - 8*k))
+							}
+						}
+						alpha := int64(d.alpha)
+						if d.opacity != nil {
+							alpha = int64(d.opacity[n])
+						}
 						u, v := int64(x)*256-d.shift.x, int64(y)*256-d.shift.y
 						if d.tx != nil {
 							u -= int64(d.tx[n])
@@ -49,6 +79,7 @@ func oracle(p *Plan, n int) []byte {
 							}
 							for i, k := range d.col {
 								add := (2*(r-low)*int64(k) + r) / (2 * r)
+								add = (add*alpha*2 + 255) / 510
 								c[i] = byte(min(int64(c[i])+add, 255))
 							}
 						case "disc":
@@ -71,7 +102,10 @@ func oracle(p *Plan, n int) []byte {
 							inside = z == side(d.b, d.c) && z == side(d.c, d.a)
 						}
 						if inside {
-							c = d.col
+							last = d.line
+							for k := range c {
+								c[k] = byte((2*(alpha*int64(d.col[k])+(255-alpha)*int64(c[k])) + 255) / 510)
+							}
 						}
 					}
 					for i, k := range c {

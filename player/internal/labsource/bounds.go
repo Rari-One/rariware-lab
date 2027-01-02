@@ -98,6 +98,9 @@ func (p *Plan) validate(r *parser) {
 	area := int64(p.w * p.h)
 	for n := 0; n < p.n; n++ {
 		c := frameCost{fixed: 8 * area}
+		if len(p.sky) > 0 {
+			c.fixed += 24 * int64(p.h)
+		}
 		for i := 0; i < len(p.list); {
 			start := i
 			line := p.list[i].line
@@ -109,6 +112,18 @@ func (p *Plan) validate(r *parser) {
 					r.check(r.ctx.Err() == nil, "cancelled")
 				}
 				i++
+				if p.second {
+					// Both offset and track are at most 2^20 fixed units.
+					if d.tx != nil {
+						v := d.shift.x + int64(d.tx[n])
+						r.check(v >= -4096*256 && v <= 4096*256, "x offset range")
+					}
+					if d.ty != nil {
+						v := d.shift.y + int64(d.ty[n])
+						r.check(v >= -4096*256 && v <= 4096*256, "y offset range")
+					}
+					work += 64
+				}
 				_, b := d.at(n)
 				r.check(min(b.x, b.y) >= -8192*256 && max(b.u, b.v) <= 8192*256, "transformed bounds")
 				b = b.clip(p)
@@ -119,11 +134,20 @@ func (p *Plan) validate(r *parser) {
 				if d.k == "halo" {
 					w = 16
 				}
+				if p.second {
+					work += 8 * (b.v - b.y)
+					if d.opacity != nil || d.alpha < 255 {
+						w = 12
+						if d.stamp || d.k == "halo" {
+							w = 20
+						}
+					}
+				}
 				rows += b.v - b.y
 				work += w * (b.u - b.x) * (b.v - b.y)
 			}
 			kind := p.list[start].k
-			if i-start > 1 {
+			if p.list[start].stamp {
 				kind = "stamp"
 			}
 			c.work += work

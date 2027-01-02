@@ -1,0 +1,99 @@
+lab 2
+title "Saltglass"
+canvas 960 540
+time 96 frames at 24 fps
+paper #101D35
+// The top two stops breathe while the water stays dark.
+track high rgb {
+  0 #142644
+  48 #54447B smooth
+  96 #142644 smooth
+}
+track low rgb {
+  0 #E17667
+  48 #FFD995 smooth
+  96 #E17667 smooth
+}
+track sun px {
+  0 287
+  48 248 smooth
+  96 287 smooth
+}
+track fog alpha {
+  0 157
+  48 36 smooth
+  96 157 smooth
+}
+track pulse alpha cycle 24 {
+  0 200
+  12 72 smooth
+  24 200 smooth
+}
+track ripple px cycle 48 {
+  0 602
+  24 618 smooth
+  48 602 smooth
+}
+sky {
+  0 @high
+  315 @low
+  330 #CF7680
+  539 #19264B
+}
+// Overlap the discs. Each sample takes the stamp opacity only once.
+shape haze {
+  disc -66 0 24
+  disc -30 -8 31
+  disc 10 0 39
+  disc 48 5 23
+  rect -66 0 114 16
+}
+shape glint {
+  rect -27 0 52 2
+  rect -40 6 73 1
+  rect -16 10 49 3
+  rect -34 19 60 2
+  rect -5 26 18 1
+}
+shape rush {
+  triangle 0 0 -12 -109 2 0
+  triangle 1 0 17 -78 4 0
+  triangle 0 0 -24 -43 1 0
+  rect -12 -104 3 14
+}
+layer day {
+  halo 610 @sun 173 #FF803A
+  halo 610 @sun 87 #FFB052 alpha 160
+  disc 610 @sun 43 #FFFADE
+  stamp haze 518 @sun-22 #AD7192 alpha @fog
+  stamp haze 740 192 #FFCAAA alpha @fog
+}
+// Cover the edges of the glow before adding the moving reflection.
+layer soundings {
+  triangle 0 211 626 330 0 330 #68507A
+  triangle 960 244 588 330 960 330 #654369
+  triangle 0 291 503 330 0 330 #303359
+  rect 0 330 960 2 #402F55
+  halo @ripple 393 60 #F38D4C alpha @pulse
+  stamp glint @ripple 334 #FFE7AD
+  stamp glint @ripple-10 369 #FFE9BF alpha 207
+  stamp glint @ripple+6 400 #FFB387 alpha @pulse
+  stamp glint @ripple-4 437 #FAC89C alpha @pulse
+}
+layer bank {
+  triangle 0 431 960 540 0 540 #121A33
+  stamp rush 22 458 #121A33
+  stamp rush 36 475 #121A33
+  stamp rush 71 474 #121A33
+  stamp rush 83 490 #121A33
+  stamp rush 101 486 #121A33
+  stamp rush 142 509 #121A33
+  stamp rush 165 506 #121A33
+  stamp rush 197 505 #121A33
+  stamp rush 211 521 #121A33
+  stamp rush 232 518 #121A33
+}
+follow 0 day
+follow 24 soundings
+follow 48 day
+follow 72 bank
