@@ -176,3 +176,35 @@ The first 32 bytes use little-endian integers. Bytes 0–7 are ASCII LABSOUND. B
 - Each frame starts at 8 × canvas area. Add 4 per pixel in each outward-rounded clipped bounding box, or 16 for a halo. Stay within 40 × canvas area per frame and peak cost × fps ≤1,990,656,000. Shrink large halos or use fewer overlapping shapes if a frame is rejected. Passing limits cannot guarantee smooth playback on every machine.
 
 This first vocabulary supports stylized light, silhouettes and repeated motifs. It has no paths, gradient fills, transparency, general blur or arbitrary Python conversion.
+
+### Reading a budget error
+
+The first rejected frame is numbered from zero. Compare cumulative work, work times fps and clipped primitive rows with their separate limits. The largest contributions identify lines worth editing. A stamp includes all its parts. A cheap last mark can take a scene over budget.
+
+Thin diagonals pay for the entire clipped box, rounded outwards. For example, replace the first pair below with the second inside a shape. Keep the shared vertices and outer edges exact. Fully visible at an integer position, this reduces lab 1 work from 8,704 to 4,608 units. It doubles the primitives and still visits 64 rows in total.
+
+~~~text
+// One long rail
+triangle 0 0 2 0 32 32
+triangle 2 0 34 32 32 32
+// Two shorter sections
+triangle 0 0 2 0 16 16
+triangle 2 0 18 16 16 16
+triangle 16 16 18 16 32 32
+triangle 18 16 34 32 32 32
+~~~
+
+Use hold as a switch. In a 96-frame work, try this y track on a small stamp near the origin. It moves above the canvas for frames 20 through 59. Check the entire shape or halo clears the edge. Offscreen geometry still counts toward expansion and coordinate limits.
+
+~~~text
+track lamp px {
+  0 0
+  20 -2000 hold
+  60 0 hold
+  96 0 hold
+}
+~~~
+
+Smooth has zero velocity at both ends of each segment. Two smooth segments meet at rest on that axis, even without a repeated frame. Use linear keys at equal slopes for constant motion through a midpoint.
+
+On POSIX systems newly packed files start owner-only (0600 or more restrictive). When sharing, explicitly copy with suitable destination permissions or grant the intended reader access. Check from the receiving account.

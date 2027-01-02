@@ -49,7 +49,12 @@ type fault struct {
 	msg       string
 }
 
-func (e fault) Error() string { return fmt.Sprintf("line %d byte %d: %s", e.line, e.col, e.msg) }
+func (e fault) Error() string {
+	if e.line == 0 {
+		return e.msg
+	}
+	return fmt.Sprintf("line %d byte %d: %s", e.line, e.col, e.msg)
+}
 
 type parser struct {
 	ctx               context.Context

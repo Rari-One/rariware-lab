@@ -1,5 +1,7 @@
 package labsource
 
+import "fmt"
+
 type box struct{ x, y, u, v int64 }
 
 func (d draw) at(n int) (prim, box) {
@@ -38,30 +40,98 @@ func (p *Plan) Budget() (peak, limit int64) {
 	return p.peak, min(40*int64(p.w*p.h), 40*2073600*24/int64(p.f))
 }
 
+const rateLimit = 1990656000
+const rowLimit = 1000000
+
+type contribution struct {
+	line   int
+	kind   string
+	amount int64
+}
+type ranking [2]contribution
+
+// Source order breaks ties. All parts of a stamp share its call line.
+func (a *ranking) add(c contribution) {
+	if c.amount > a[0].amount {
+		a[1], a[0] = a[0], c
+	} else if c.amount > a[1].amount {
+		a[1] = c
+	}
+}
+func (a ranking) String() string {
+	s := ""
+	for _, c := range a {
+		if c.amount > 0 {
+			s += fmt.Sprintf(" [line %d %s %d]", c.line, c.kind, c.amount)
+		}
+	}
+	return s
+}
+
+type frameCost struct {
+	fixed, work, rows int64
+	largest, tallest  ranking
+}
+
+func (c frameCost) check(n int, area, fps int64) {
+	w := c.fixed + c.work
+	if w <= 40*area && w*fps <= rateLimit && c.rows <= rowLimit {
+		return
+	}
+	msg := fmt.Sprintf("paint budget frame %d (cumulative)", n)
+	if w > 40*area {
+		msg += fmt.Sprintf(" frame work %d/%d units", w, 40*area)
+	}
+	if w*fps > rateLimit {
+		msg += fmt.Sprintf(" rate %d/%d units/s (max %d/frame)", w*fps, int64(rateLimit), rateLimit/fps)
+	}
+	if w > 40*area || w*fps > rateLimit {
+		msg += fmt.Sprintf(" fixed %d, largest work%s", c.fixed, c.largest)
+	}
+	if c.rows > rowLimit {
+		msg += fmt.Sprintf(" rows %d/%d visits, largest rows%s", c.rows, rowLimit, c.tallest)
+	}
+	panic(fault{msg: msg})
+}
+
 func (p *Plan) validate(r *parser) {
-	_, limit := p.Budget()
 	area := int64(p.w * p.h)
 	for n := 0; n < p.n; n++ {
-		cost, rows := 8*area, int64(0)
-		for i, d := range p.list {
-			r.ln = d.line
-			if i%64 == 0 {
-				r.check(r.ctx.Err() == nil, "cancelled")
+		c := frameCost{fixed: 8 * area}
+		for i := 0; i < len(p.list); {
+			start := i
+			line := p.list[i].line
+			r.ln = line
+			var work, rows int64
+			for i < len(p.list) && p.list[i].line == line {
+				d := p.list[i]
+				if i%64 == 0 {
+					r.check(r.ctx.Err() == nil, "cancelled")
+				}
+				i++
+				_, b := d.at(n)
+				r.check(min(b.x, b.y) >= -8192*256 && max(b.u, b.v) <= 8192*256, "transformed bounds")
+				b = b.clip(p)
+				if b.u <= b.x || b.v <= b.y {
+					continue
+				}
+				w := int64(4)
+				if d.k == "halo" {
+					w = 16
+				}
+				rows += b.v - b.y
+				work += w * (b.u - b.x) * (b.v - b.y)
 			}
-			_, b := d.at(n)
-			r.check(min(b.x, b.y) >= -8192*256 && max(b.u, b.v) <= 8192*256, "transformed bounds")
-			b = b.clip(p)
-			if b.u <= b.x || b.v <= b.y {
-				continue
+			kind := p.list[start].k
+			if i-start > 1 {
+				kind = "stamp"
 			}
-			w := int64(4)
-			if d.k == "halo" {
-				w = 16
-			}
-			rows += b.v - b.y
-			cost += w * (b.u - b.x) * (b.v - b.y)
-			r.check(rows <= 1000000 && cost <= limit, "paint budget")
+			c.work += work
+			c.rows += rows
+			c.largest.add(contribution{line, kind, work})
+			c.tallest.add(contribution{line, kind, rows})
 		}
-		p.peak = max(p.peak, cost)
+		c.check(n, area, int64(p.f))
+		p.peak = max(p.peak, c.fixed+c.work)
 	}
 }
